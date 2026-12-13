@@ -12,29 +12,29 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
-  const held = new Set();
+export function createInput() {
+  const down = new Set();
   const pressed = new Set();
-  const onKeyDown = (e) => {
+  const onKey = (e) => {
     if (e.repeat) return;
-    held.add(e.code);
-    pressed.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || START.has(e.code)) e.preventDefault();
+    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
+    if (!down.has(e.code)) pressed.add(e.code);
+    down.add(e.code);
   };
-  const onKeyUp = (e) => held.delete(e.code);
-  const onBlur = () => held.clear();
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
-
+  const onKeyUp = (e) => down.delete(e.code);
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onKeyUp);
   return {
-    held() { return held; },
-    pressed() { return pressed; },
-    endFrame() { pressed.clear(); },
-    dispose() {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', onBlur);
+    actions() {
+      let a = 0;
+      if (pressed.has('Space') || pressed.has('KeyC')) a |= ACTION_CAST;
+      if (down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW')) a |= ACTION_REEL;
+      if (pressed.has('KeyB')) a |= ACTION_SHOP;
+      if (pressed.has('KeyU')) a |= ACTION_UPGRADE;
+      if (pressed.has('Enter')) a |= ACTION_START;
+      if (pressed.has('KeyN')) a |= ACTION_RESTART;
+      return a;
     },
+    endFrame() { pressed.clear(); },
   };
 }
