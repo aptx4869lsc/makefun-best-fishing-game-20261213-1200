@@ -11,24 +11,21 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') || 1);
+const seedParam = Number(params.get('seed') || 1);
 
-const world = createWorld(seed);
-const input = createInput();
+const world = createWorld(seedParam);
+const input = createInput(window);
 const render = createRenderer(canvas);
 
-if (shot) {
-  stageShot(world, shot, seed);
+if (shot) stageShot(world, shot, seedParam);
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  step(world, input, dt);
   render(world);
-} else {
-  let last = performance.now();
-  function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    step(world, input, dt);
-    render(world);
-    endFrame(input);
-    requestAnimationFrame(frame);
-  }
+  endFrame(input);
   requestAnimationFrame(frame);
 }
+requestAnimationFrame(frame);

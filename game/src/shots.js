@@ -10,22 +10,27 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.cast = true;
-    world.hookY = 420;
+    world.hook.cast = true;
+    world.hook.x = 900;
+    world.hook.y = 420;
+    world.hook.depth = 250;
+    world.message = 'Bite! Reel with R now.';
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.day = 2;
-    world.dayCaught = ['Bluegill', 'Perch'];
-    world.dayEarned = 8;
-    world.money = 23;
+    world.money = 84;
+    world.rodLevel = 1;
+    world.message = 'Shop — buy with U, close with B.';
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.caught = ['Bluegill', 'Perch', 'Bass', 'Catfish', 'Bass', 'Perch'];
-    world.money = 41;
+    world.day = 3;
+    world.casts = 9;
+    world.caught = 4;
+    world.dayValue = 38;
+    world.message = 'Day 3 done. Worth 33 coins.';
     return;
   }
-  startDay(world);
 }

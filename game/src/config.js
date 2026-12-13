@@ -11,13 +11,13 @@ export const SHOP = {
   rod: { name: 'Cheap Rod', price: 0, pullMul: 1.0 },
   rod2: { name: 'Tackle Rod', price: 40, pullMul: 1.35 },
   rod3: { name: 'Greenheart Rod', price: 120, pullMul: 1.8 },
-  bait: { name: 'Worms', price: 0, biteMul: 1.0 },
-  bait2: { name: 'Crickets', price: 15, biteMul: 1.4 },
-  bait3: { name: 'Minnows', price: 45, biteMul: 2.0 },
+  bait: { name: 'Worms', price: 4, bites: 3 },
+  bait2: { name: 'Crickets', price: 9, bites: 5 },
+  bait3: { name: 'Shiners', price: 20, bites: 8 },
 };
-export const START_MONEY = 20;
-export const START_BAIT = 'worm';
-export const DOCK_FEE = 5;
+export const START_MONEY = 30;
+export const START_BAIT = 3;
 export const DAY_SECONDS = 90;
 export const MAX_DAY = 8;
-export const LEVEL_UP = 1.15;
+export const DOCK_FEE = 5;
+export const LEVEL_UP = 12;

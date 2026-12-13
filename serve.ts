@@ -14,26 +14,22 @@ const types: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
 };
 
 createServer((req, res) => {
-  const url = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname));
-  const file = resolve(root, '.' + url);
-  if (!file.startsWith(root + sep) && file !== root) {
+  const url = decodeURIComponent((req.url || '/').split('?')[0]);
+  const path = normalize(join(root, url));
+  if (!path.startsWith(root + sep) && path !== root) {
     res.writeHead(403).end('forbidden');
     return;
   }
   try {
-    const stat = statSync(file);
-    if (stat.isDirectory()) {
-      res.writeHead(404).end('not found');
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
-    createReadStream(file).pipe(res);
+    const st = statSync(path);
+    if (!st.isFile()) { res.writeHead(404).end('not found'); return; }
+    res.writeHead(200, { 'Content-Type': types[extname(path)] || 'application/octet-stream' });
+    createReadStream(path).pipe(res);
   } catch {
     res.writeHead(404).end('not found');
   }
-}).listen(port, () => {
-  console.log('Reel Debt served at http://localhost:' + port);
-});
+}).listen(port, () => console.log('Reel Debt on http://localhost:' + port));

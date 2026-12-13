@@ -10,42 +10,37 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
+const RESTART = new Set(['KeyN']);
 
-export function createInput() {
+export function createInput(target) {
   const down = new Set();
   const pressed = new Set();
-  const state = { actions: 0 };
+  const codes = { cast: CAST, reel: REEL, shop: SHOP, upgrade: UPGRADE, start: START, restart: RESTART };
 
   function onKey(e) {
-    const code = e.code;
-    if (code === 'Tab' || code === 'Space') e.preventDefault();
-    if (!down.has(code)) pressed.add(code);
-    down.add(code);
+    const isDown = e.type === 'keydown';
+    if (isDown && e.repeat) return;
+    if (isDown) pressed.add(e.code); else down.delete(e.code);
+    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) {
+      e.preventDefault();
+    }
   }
 
-  function onKeyUp(e) { down.delete(e.code); }
-
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onKeyUp);
+  target.addEventListener('keydown', onKey);
+  target.addEventListener('keyup', onKey);
+  target.addEventListener('blur', () => { down.clear(); });
 
   return {
-    state,
-    endFrame() { pressed.clear(); },
-    isDown(code) { return down.has(code); },
-    isPressed(code) { return pressed.has(code); },
-    consume(action) {
-      let out = false;
-      if (action === ACTION_CAST && (pressed.has('Space') || pressed.has('KeyC'))) out = true;
-      if (action === ACTION_REEL && (pressed.has('KeyR') || pressed.has('ArrowUp') || pressed.has('KeyW'))) out = true;
-      if (action === ACTION_SHOP && pressed.has('KeyB')) out = true;
-      if (action === ACTION_UPGRADE && pressed.has('KeyU')) out = true;
-      if (action === ACTION_START && pressed.has('Enter')) out = true;
-      if (action === ACTION_RESTART && pressed.has('KeyR') && e_shift) out = true;
-      return out;
+    actions() {
+      let a = 0;
+      for (const name in codes) if (codes[name].has([...pressed][0])) a |= codes[name];
+      return a;
     },
+    held() {
+      let a = 0;
+      for (const name in codes) if ([...codes[name]].some((c) => down.has(c))) a |= codes[name];
+      return a;
+    },
+    endFrame() { pressed.clear(); },
   };
 }
-
-let e_shift = false;
-addEventListener('keydown', (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') e_shift = true; });
-addEventListener('keyup', (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') e_shift = false; });
