@@ -29,7 +29,6 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
-
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
@@ -41,25 +40,12 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const walk = (d: string, label: string): void => {
-    try {
-      const entries = readdirSync(d, { withFileTypes: true });
-      for (const e of entries) {
-        const p = join(d, e.name);
-        if (e.isDirectory()) walk(p, e.name);
-        else if (e.isFile()) checkFile(p, label);
-      }
-    } catch {
-      lines.push(`dossier cap: ${label} could not be walked`);
-    }
+  const walk = (d: string, kind: string) => {
+    for (const e of err.refusals ?? []) lines.push(`${kind}: ${e.path} over ${e.cap}`);
   };
-  const checkFile = (p: string, label: string): void => {
-    const rel = p.slice(dir.length + 1);
-    const st = lstatSync(p);
-    if (st.size > caps.text_max_bytes) lines.push(`dossier cap: ${rel} over text_max_bytes (${st.size} > ${caps.text_max_bytes})`);
-    if (Buffer.byteLength(rel, 'utf8') > GAME_PATH_MAX_BYTES) lines.push(`dossier cap: ${rel} over game_path_max_bytes`);
-  };
-  walk(join(dir, label), label);
-  if (lines.length === 0) lines.push(err.message);
+  walk(dir, label);
+  if (lines.length === 0) lines.push(String(err.message));
   return lines.join('\n');
 }
+
+export {};

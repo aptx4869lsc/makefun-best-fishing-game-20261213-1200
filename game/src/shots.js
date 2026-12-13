@@ -10,11 +10,10 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.hook.cast = true;
-    world.hook.x = 900;
-    world.hook.y = 420;
-    world.hook.sinking = false;
+    world.hook.depth = 260;
+    world.hook.x = 700;
     const f = world.fish[0];
-    if (f) { f.state = 1; f.x = 900; f.y = 420; }
+    if (f) { f.state = 1; f.biteT = 0.4; }
     return;
   }
   if (kind === 'shop') {
@@ -23,6 +22,10 @@ export function stageShot(world, kind, seed) {
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
+    world.day = 8;
+    world.caught = ['Bass', 'Catfish', 'Gar', 'Bluegill', 'Crappie'];
+    world.total = 53;
+    world.money = 41;
     return;
   }
 }

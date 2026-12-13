@@ -17,21 +17,16 @@ const types: Record<string, string> = {
   '.jpeg': 'image/jpeg',
 };
 
-const server = createServer((req, res) => {
+createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://localhost:${port}`);
-  let p = normalize(join(root, decodeURIComponent(url.pathname)));
-  if (!p.startsWith(root + sep) && p !== root) { res.writeHead(403); res.end(); return; }
+  let path = normalize(join(root, decodeURIComponent(url.pathname)));
+  if (!path.startsWith(root + sep) && path !== root) { res.writeHead(403).end(); return; }
   try {
-    const st = statSync(p);
-    if (!st.isFile()) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': types[extname(p)] ?? 'application/octet-stream' });
-    createReadStream(p).pipe(res);
+    const stat = statSync(path);
+    if (stat.isDirectory()) path = join(path, 'index.html');
+    res.writeHead(200, { 'Content-Type': types[extname(path)] ?? 'application/octet-stream' });
+    createReadStream(path).pipe(res);
   } catch {
-    res.writeHead(404);
-    res.end();
+    res.writeHead(404).end('not found');
   }
-});
-
-server.listen(port, () => {
-  console.log(`Reel Debt running at http://localhost:${port}`);
-});
+}).listen(port, () => console.log(`serving ${root} at http://localhost:${port}`));

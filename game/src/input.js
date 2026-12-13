@@ -10,22 +10,30 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyN']);
 
-export function createInput() {
+export function createInput(canvas) {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e) => {
-    if (e.repeat) return;
-    down.add(e.code);
-    pressed.add(e.code);
+  const onKey = (e, isDown) => {
+    const code = e.code;
+    if (isDown && !down.has(code)) pressed.add(code);
+    if (isDown) down.add(code); else down.delete(code);
+    if (CAST.has(code) || REEL.has(code) || SHOP.has(code) || START.has(code)) e.preventDefault();
   };
-  const onUp = (e) => { down.delete(e.code); };
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onUp);
+  addEventListener('keydown', (e) => onKey(e, true));
+  addEventListener('keyup', (e) => onKey(e, false));
+  const mouse = { x: 0, y: 0, down: false };
+  canvas.addEventListener('mousemove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
+    mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
+  });
+  canvas.addEventListener('mousedown', () => { mouse.down = true; });
+  addEventListener('mouseup', () => { mouse.down = false; });
   return {
-    down: (code) => down.has(code),
-    pressed: (code) => pressed.has(code),
+    down: () => down,
+    pressed: () => pressed,
+    mouse,
     endFrame() { pressed.clear(); },
   };
 }
