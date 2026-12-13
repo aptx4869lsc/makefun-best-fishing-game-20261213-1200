@@ -12,40 +12,33 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 
 const input = createInput(canvas);
-const render = createRenderer(canvas);
-let world = createWorld(1);
-
-if (shot === 'start') {
-  world.state = 'title';
-} else if (shot === 'play') {
-  world.state = 'play';
-  world.time = 12;
-  world.cast = true;
-  world.hookY = 340;
-  world.hookTargetY = 340;
-} else if (shot === 'shop') {
-  world.state = 'shop';
-  world.day = 2;
-  world.money = 34;
-} else if (shot === 'end') {
-  world.state = 'over';
-  world.day = 8;
-  world.log = [
-    'Day 1: caught Bluegill (+$3)',
-    'Day 2: caught Perch (+$5)',
-    'Day 3 worth: $11',
-    'Day 8 worth: $42',
-    'The dock owns you',
-  ];
-}
+const renderer = createRenderer(canvas);
+const world = createWorld(shot ? hashSeed(shot) : 1);
 
 let last = performance.now();
+let acc = 0;
+
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (!shot) step(world, input, dt);
-  render(world);
+  acc += dt;
+  while (acc >= STEP) {
+    step(world, input, STEP);
+    acc -= STEP;
+  }
+  renderer.draw(world);
   endFrame(input);
   requestAnimationFrame(frame);
 }
+
+function hashSeed(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h) || 1;
+}
+
+if (shot) {
+  import('./shots.js').then((m) => m.stageShot(world, shot, hashSeed(shot)));
+}
+
 requestAnimationFrame(frame);

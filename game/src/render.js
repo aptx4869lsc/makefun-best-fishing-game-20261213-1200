@@ -12,120 +12,152 @@ export function createRenderer(canvas) {
 
   function water() {
     const g = ctx.createLinearGradient(0, FIELD.waterY, 0, FIELD.height);
-    g.addColorStop(0, '#1d5a7a');
-    g.addColorStop(1, '#0a2a3a');
+    g.addColorStop(0, '#1b6b8a');
+    g.addColorStop(1, '#0a2c3a');
     ctx.fillStyle = g;
     ctx.fillRect(0, FIELD.waterY, FIELD.width, FIELD.height - FIELD.waterY);
     ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    for (let x = 0; x <= FIELD.width; x += 24) {
-      ctx.moveTo(x, FIELD.waterY + Math.sin(x * 0.05) * 3);
-      ctx.lineTo(x + 12, FIELD.waterY + Math.sin((x + 12) * 0.05) * 3);
-    }
+    ctx.moveTo(0, FIELD.waterY);
+    ctx.lineTo(FIELD.width, FIELD.waterY);
     ctx.stroke();
   }
 
-  function rod() {
-    ctx.strokeStyle = '#8a5a2b';
-    ctx.lineWidth = 6;
+  function dock() {
+    ctx.fillStyle = '#5a3d1e';
+    ctx.fillRect(0, FIELD.waterY - 40, 260, 40);
+    ctx.fillStyle = '#7a5428';
+    ctx.fillRect(20, FIELD.waterY - 90, 18, 50);
+    ctx.fillRect(220, FIELD.waterY - 90, 18, 50);
+    ctx.fillStyle = '#c9a86a';
+    ctx.font = 'bold 22px monospace';
+    ctx.fillText('REEL DEBT', 40, FIELD.waterY - 50);
+  }
+
+  function player() {
+    ctx.fillStyle = '#e8e0d0';
+    ctx.fillRect(PLAYER.x - 14, FIELD.waterY - 70, 28, 40);
+    ctx.fillStyle = '#3a2a1a';
+    ctx.fillRect(PLAYER.x - 18, FIELD.waterY - 34, 36, 6);
+    ctx.strokeStyle = '#8a6a3a';
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(PLAYER.x - 40, FIELD.height - 20);
+    ctx.moveTo(PLAYER.x + 10, FIELD.waterY - 60);
     ctx.lineTo(ROD.tipX, ROD.tipY);
     ctx.stroke();
-    ctx.fillStyle = '#d9c5a0';
-    ctx.fillRect(PLAYER.x - 60, FIELD.height - 40, 40, 24);
   }
 
-  function line(hookY) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-    ctx.lineWidth = 1;
+  function line(hookX, hookY) {
+    ctx.strokeStyle = '#d8d8d8';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(ROD.tipX, ROD.tipY);
-    ctx.lineTo(ROD.tipX, hookY);
+    ctx.lineTo(hookX, hookY);
     ctx.stroke();
-    ctx.fillStyle = '#c0c0c0';
+    ctx.fillStyle = '#b0b0b0';
     ctx.beginPath();
-    ctx.arc(ROD.tipX, hookY, FISH.radius, 0, Math.PI * 2);
+    ctx.arc(hookX, hookY, 5, 0, Math.PI * 2);
     ctx.fill();
   }
 
   function fish(f) {
-    ctx.fillStyle = f.kind.color;
+    const s = f.size;
+    ctx.fillStyle = f.color;
     ctx.beginPath();
-    ctx.ellipse(f.x, f.y, f.size, f.size * 0.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(f.x, f.y, s, s * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(f.x - f.size, f.y);
-    ctx.lineTo(f.x - f.size - 10, f.y - 8);
-    ctx.lineTo(f.x - f.size - 10, f.y + 8);
+    ctx.moveTo(f.x - s, f.y);
+    ctx.lineTo(f.x - s * 1.6, f.y - s * 0.4);
+    ctx.lineTo(f.x - s * 1.6, f.y + s * 0.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.arc(f.x + s * 0.5, f.y - s * 0.1, 2, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  function hud(world) {
-    ctx.fillStyle = '#e8e8e8';
-    ctx.font = '20px monospace';
-    ctx.fillText(`Day ${world.day}/${8}  Money $${world.money}  Bait ${world.bait}`, 20, 30);
-    ctx.fillText(`Time ${Math.max(0, DAY_SECONDS - world.time).toFixed(0)}s`, 20, 56);
-    if (world.hooked) ctx.fillText(`Tension ${Math.round(world.hooked.tension ?? 0)}%`, 20, 82);
-  }
-
-  function title() {
-    ctx.fillStyle = '#e8e8e8';
-    ctx.font = '48px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('REEL DEBT', FIELD.width / 2, 200);
-    ctx.font = '20px monospace';
-    ctx.fillText('Cast with Space, reel with R, shop with B', FIELD.width / 2, 260);
-    ctx.fillText('Press Enter to fish day one', FIELD.width / 2, 290);
-    ctx.textAlign = 'left';
-  }
-
-  function shop(world) {
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    ctx.fillStyle = '#e8e8e8';
-    ctx.font = '32px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(`SHOP — Day ${world.day} — Money $${world.money}`, FIELD.width / 2, 120);
-    ctx.font = '18px monospace';
-    let y = 180;
-    for (const key of ['rod', 'rod2', 'rod3']) {
-      const item = SHOP[key];
-      ctx.fillText(`${item.name} — $${item.price} (pull x${item.pullMul})`, FIELD.width / 2, y);
-      y += 30;
+  function hud(w) {
+    ctx.fillStyle = '#e8e0d0';
+    ctx.font = 'bold 20px monospace';
+    ctx.fillText(`Day ${w.day}/${8}  ${w.money}g  Bait:${w.bait}`, 300, 34);
+    ctx.fillText(`Caught: ${w.caught}  Worth: ${w.dayWorth}g`, 300, 60);
+    if (w.state === STATE_PLAY) {
+      ctx.fillStyle = '#ffd86a';
+      ctx.fillText('SPACE cast  R reel  B shop', 520, 34);
     }
-    for (const key of ['bait', 'bait2', 'bait3']) {
-      const item = SHOP[key];
-      ctx.fillText(`${item.name} — $${item.price} (bite x${item.biteMul})`, FIELD.width / 2, y);
-      y += 30;
-    }
-    ctx.fillText('Press B to go back out', FIELD.width / 2, y + 20);
-    ctx.textAlign = 'left';
   }
 
-  function over(world) {
-    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  function title(w) {
+    ctx.fillStyle = 'rgba(4,12,20,0.72)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    ctx.fillStyle = '#e8e8e8';
-    ctx.font = '40px monospace';
+    ctx.fillStyle = '#ffd86a';
+    ctx.font = 'bold 64px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('THE DOCK OWNS YOU', FIELD.width / 2, 200);
-    ctx.font = '18px monospace';
-    let y = 260;
-    for (const entry of world.log.slice(-6)) { ctx.fillText(entry, FIELD.width / 2, y); y += 26; }
-    ctx.fillText('Press N for a new run', FIELD.width / 2, y + 20);
+    ctx.fillText('REEL DEBT', FIELD.width / 2, 300);
+    ctx.font = '22px monospace';
+    ctx.fillStyle = '#e8e0d0';
+    ctx.fillText('Eight days. Dock fee every dawn. Catch or drown.', FIELD.width / 2, 360);
+    ctx.fillText('Press ENTER to fish', FIELD.width / 2, 400);
     ctx.textAlign = 'left';
   }
 
-  return function render(world) {
-    clear();
-    water();
-    rod();
-    if (world.state === STATE_TITLE) { title(); return; }
-    if (world.state === STATE_SHOP) { shop(world); return; }
-    if (world.state === STATE_OVER) { over(world); return; }
-    line(world.cast ? world.hookY : ROD.tipY);
-    for (const f of world.fish) fish(f);
-    hud(world);
+  function shop(w) {
+    ctx.fillStyle = 'rgba(4,12,20,0.82)';
+    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    ctx.fillStyle = '#ffd86a';
+    ctx.font = 'bold 40px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('THE SHACK', FIELD.width / 2, 200);
+    ctx.font = '22px monospace';
+    ctx.fillStyle = '#e8e0d0';
+    let y = 270;
+    for (const k of Object.keys(SHOP)) {
+      if (k.startsWith('rod')) {
+        const r = SHOP[k];
+        ctx.fillText(`${r.name} — ${r.price}g (pull x${r.pullMul})`, FIELD.width / 2, y);
+        y += 34;
+      }
+    }
+    for (const k of Object.keys(SHOP)) {
+      if (k.startsWith('bait')) {
+        const b = SHOP[k];
+        ctx.fillText(`${b.name} — ${b.price}g (bite x${b.biteMul})`, FIELD.width / 2, y);
+        y += 34;
+      }
+    }
+    ctx.fillText('U buy  B close', FIELD.width / 2, y + 20);
+    ctx.textAlign = 'left';
+  }
+
+  function over(w) {
+    ctx.fillStyle = 'rgba(4,12,20,0.82)';
+    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    ctx.fillStyle = '#ff8a6a';
+    ctx.font = 'bold 48px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('OUT OF CASH', FIELD.width / 2, 320);
+    ctx.font = '22px monospace';
+    ctx.fillStyle = '#e8e0d0';
+    ctx.fillText(`You lasted ${w.day} days, caught ${w.caught} fish, worth ${w.dayWorth}g`, FIELD.width / 2, 370);
+    ctx.fillText('Press N to try again', FIELD.width / 2, 410);
+    ctx.textAlign = 'left';
+  }
+
+  return {
+    draw(w) {
+      clear();
+      water();
+      dock();
+      player();
+      if (w.hookY > FIELD.waterY) line(w.hookX, w.hookY);
+      for (const f of w.fish) fish(f);
+      hud(w);
+      if (w.state === STATE_TITLE) title(w);
+      if (w.state === STATE_SHOP) shop(w);
+      if (w.state === STATE_OVER) over(w);
+    },
   };
 }
