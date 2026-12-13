@@ -1,61 +1,22 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
-
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
-
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
+export const FIELD = { width: 1280, height: 720, waterY: 96 };
 export const STEP = 1 / 60;
-
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
+export const PLAYER = { x: 640, lineSpeed: 420 };
+export const ROD = { tipX: 640, tipY: 120 };
+export const HOOK = { radius: 9 };
+export const FISH = {
+  minSize: 14, maxSize: 46, maxOnLine: 6, biteWindow: 1.1,
+  pullBase: 26, pullSpread: 70, escapeSpeed: 190,
 };
-
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
+export const SHOP = {
+  rod: { name: 'Cheap Rod', price: 0, pullMul: 1.0 },
+  rod2: { name: 'Tackle Rod', price: 40, pullMul: 1.35 },
+  rod3: { name: 'Green Glass Rod', price: 120, pullMul: 1.8 },
+  bait: { name: 'Worms', price: 0, biteMul: 1.0 },
+  bait2: { name: 'Crickets', price: 25, biteMul: 1.5 },
+  bait3: { name: 'Nightcrawlers', price: 60, biteMul: 2.2 },
+  boat: { name: 'Shore', price: 0, fishMul: 1.0 },
+  boat2: { name: 'Old Skiff', price: 90, fishMul: 1.4 },
 };
-
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
-export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
-};
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export const DAY_SECONDS = 90;
+export const START_MONEY = 0;
+export const START_BAIT = 8;

@@ -1,124 +1,198 @@
-// The game's rules and state, with no drawing and no browser in it: the player's paddle, the
-// pool of falling blocks and coins, spawning, collisions, score, lives and level. step() advances
-// one fixed step and returns what happened as bit flags, so the caller can react without the
-// world knowing about screens or sound. Nothing here allocates after createWorld returns.
-import { BLOCK, COIN, FIELD, LEVEL, LIVES, PLAYER, POOL_SIZE } from './config.js';
+import { FIELD, FISH, PLAYER, ROD, SHOP, STEP, START_BAIT, START_MONEY, DAY_SECONDS } from './config.js';
+import { createRandom } from './random.js';
 
-export const KIND_BLOCK = 0;
-export const KIND_COIN = 1;
+export const STATE_TITLE = 'title';
+export const STATE_PLAY = 'play';
+export const STATE_SHOP = 'shop';
+export const STATE_OVER = 'over';
 
-export const EVENT_HIT = 1;
-export const EVENT_COIN = 2;
-export const EVENT_OVER = 4;
+export const FISH_STATE = { IDLE: 0, BITING: 1, HOOKED: 2, ESCAPING: 3 };
 
-function overlaps(a, b) {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+export function createWorld(seed) {
+  const random = createRandom(seed);
+  const w = {
+    state: STATE_TITLE,
+    time: 0,
+    day: 1,
+    money: START_MONEY,
+    bait: START_BAIT,
+    caught: 0,
+    caughtValue: 0,
+    fish: [],
+    hook: { x: PLAYER.x, y: ROD.tipY + 40, active: false, caught: null },
+    line: { taut: false },
+    rod: SHOP.rod,
+    baitItem: SHOP.bait,
+    boat: SHOP.boat,
+    biteTimer: 0,
+    biteFish: null,
+    message: '',
+    messageTimer: 0,
+    random,
+  };
+  for (let i = 0; i < 14; i++) spawnFish(w, random);
+  return w;
 }
 
-export function createWorld(random) {
-  const player = { x: 0, y: FIELD.groundY - PLAYER.height, width: PLAYER.width, height: PLAYER.height, invulnerable: 0 };
-  const items = [];
-  for (let index = 0; index < POOL_SIZE; index += 1) {
-    items.push({ active: false, kind: KIND_BLOCK, x: 0, y: 0, width: 0, height: 0, speed: 0 });
-  }
-  const state = { player, items, score: 0, lives: LIVES, level: 1, elapsed: 0, blockTimer: 0, coinTimer: 0 };
+export function spawnFish(w, random) {
+  const size = FISH.minSize + random() * (FISH.maxSize - FISH.minSize);
+  const value = Math.round(size * size * 0.08);
+  w.fish.push({
+    x: 80 + random() * (FIELD.width - 160),
+    y: FIELD.waterY + 60 + random() * (FIELD.height - FIELD.waterY - 120),
+    size,
+    value,
+    dir: random() < 0.5 ? -1 : 1,
+    speed: 30 + random() * 50,
+    state: FISH_STATE.IDLE,
+    pullX: 0,
+    pullY: 0,
+    biteTimer: 0,
+  });
+}
 
-  function reset() {
-    player.x = (FIELD.width - player.width) / 2;
-    player.invulnerable = 0;
-    for (const item of items) item.active = false;
-    state.score = 0;
-    state.lives = LIVES;
-    state.level = 1;
-    state.elapsed = 0;
-    state.blockTimer = BLOCK.interval;
-    state.coinTimer = COIN.interval;
-  }
+export function cast(w) {
+  if (w.state !== STATE_PLAY || w.hook.active || w.bait <= 0) return false;
+  w.bait--;
+  w.hook.active = true;
+  w.hook.caught = null;
+  w.hook.x = PLAYER.x;
+  w.hook.y = ROD.tipY + 30;
+  return true;
+}
 
-  function freeItem() {
-    for (let index = 0; index < items.length; index += 1) if (!items[index].active) return items[index];
-    return null;
-  }
+export function step(w, dt) {
+  if (w.state !== STATE_PLAY) return;
+  w.time += dt;
+  if (w.time >= DAY_SECONDS) { endDay(w); return; }
 
-  function spawnBlock() {
-    const item = freeItem();
-    if (item === null) return;
-    item.active = true;
-    item.kind = KIND_BLOCK;
-    item.width = BLOCK.minWidth + random() * (BLOCK.maxWidth - BLOCK.minWidth);
-    item.height = BLOCK.height;
-    item.x = random() * (FIELD.width - item.width);
-    item.y = -item.height;
-    item.speed = BLOCK.speed + BLOCK.speedPerLevel * (state.level - 1) + random() * BLOCK.speedJitter;
-  }
+  const hook = w.hook;
+  if (hook.active) {
+    hook.y += 260 * dt;
+    if (hook.y > FIELD.height - 30) hook.y = FIELD.height - 30;
 
-  function spawnCoin() {
-    const item = freeItem();
-    if (item === null) return;
-    item.active = true;
-    item.kind = KIND_COIN;
-    item.width = COIN.size;
-    item.height = COIN.size;
-    item.x = random() * (FIELD.width - item.width);
-    item.y = -item.height;
-    item.speed = COIN.speed + COIN.speedPerLevel * (state.level - 1);
-  }
-
-  function blockInterval() {
-    return Math.max(BLOCK.minInterval, BLOCK.interval * BLOCK.intervalScale ** (state.level - 1));
-  }
-
-  /**
-   * One fixed step. `direction` is -1, 0 or 1 (left, still, right). With `harmless` set (the title
-   * screen's backdrop) things fall but nothing touches the player and nothing scores.
-   */
-  function step(dt, direction, harmless) {
-    let events = 0;
-    state.elapsed += dt;
-    state.level = Math.min(LEVEL.max, 1 + Math.floor(state.elapsed / LEVEL.seconds));
-
-    player.x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * dt));
-    if (player.invulnerable > 0) player.invulnerable = Math.max(0, player.invulnerable - dt);
-
-    state.blockTimer -= dt;
-    if (state.blockTimer <= 0) {
-      spawnBlock();
-      state.blockTimer += blockInterval();
-    }
-    state.coinTimer -= dt;
-    if (state.coinTimer <= 0) {
-      spawnCoin();
-      state.coinTimer += COIN.interval + random() * COIN.intervalJitter;
-    }
-
-    for (let index = 0; index < items.length; index += 1) {
-      const item = items[index];
-      if (!item.active) continue;
-      item.y += item.speed * dt;
-      if (item.y > FIELD.groundY) {
-        item.active = false;
-        if (item.kind === KIND_BLOCK && !harmless) state.score += BLOCK.dodgePoints;
-        continue;
+    if (!hook.caught && w.biteFish) {
+      const f = w.biteFish;
+      if (f.state === FISH_STATE.BITING) {
+        f.biteTimer -= dt;
+        if (f.biteTimer <= 0) {
+          f.state = FISH_STATE.ESCAPING;
+          w.biteFish = null;
+          show(w, 'The fish got away.');
+        }
       }
-      if (harmless || !overlaps(item, player)) continue;
-      if (item.kind === KIND_COIN) {
-        item.active = false;
-        state.score += COIN.points;
-        events |= EVENT_COIN;
-      } else if (player.invulnerable === 0) {
-        item.active = false;
-        state.lives -= 1;
-        player.invulnerable = PLAYER.invulnerable;
-        events |= EVENT_HIT;
-        if (state.lives === 0) {
-          events |= EVENT_OVER;
+    }
+
+    if (!hook.caught && !w.biteFish) {
+      for (const f of w.fish) {
+        if (f.state !== FISH_STATE.IDLE) continue;
+        const dx = f.x - hook.x, dy = f.y - hook.y;
+        if (dx * dx + dy * dy < (f.size * 0.6 + 12) * (f.size * 0.6 + 12)) {
+          f.state = FISH_STATE.BITING;
+          f.biteTimer = FISH.biteWindow * (w.baitItem.biteMul);
+          w.biteFish = f;
+          show(w, 'Bite! Reel in!');
           break;
         }
       }
     }
-    return events;
+
+    if (w.biteFish && w.biteFish.state === FISH_STATE.BITING) {
+      const f = w.biteFish;
+      f.pullX = Math.sin(w.time * 6) * FISH.pullSpread;
+      f.pullY = Math.cos(w.time * 4) * 20;
+      hook.x += (f.x + f.pullX - hook.x) * 0.12;
+      hook.y += (f.y + f.pullY - hook.y) * 0.12;
+      w.line.taut = true;
+    } else {
+      w.line.taut = false;
+    }
+  } else {
+    w.line.taut = false;
+    if (!w.biteFish && w.random() < 0.02) {
+      const idx = Math.floor(w.random() * w.fish.length);
+      const f = w.fish[idx];
+      if (f && f.state === FISH_STATE.IDLE) {
+        f.state = FISH_STATE.BITING;
+        f.biteTimer = FISH.biteWindow;
+        w.biteFish = f;
+        show(w, 'Something is biting!');
+      }
+    }
   }
 
-  reset();
-  return { state, reset, step };
+  for (const f of w.fish) {
+    if (f.state === FISH_STATE.IDLE || f.state === FISH_STATE.ESCAPING) {
+      f.x += f.dir * f.speed * dt;
+      if (f.x < 60) { f.x = 60; f.dir = 1; }
+      if (f.x > FIELD.width - 60) { f.x = FIELD.width - 60; f.dir = -1; }
+      if (f.state === FISH_STATE.ESCAPING && w.random() < 0.01) f.state = FISH_STATE.IDLE;
+    }
+  }
+
+  if (w.messageTimer > 0) w.messageTimer -= dt;
+}
+
+export function reel(w) {
+  if (w.state !== STATE_PLAY || !w.hook.active) return;
+  const hook = w.hook;
+  if (w.biteFish && w.biteFish.state === FISH_STATE.BITING) {
+    const f = w.biteFish;
+    f.state = FISH_STATE.HOOKED;
+    hook.caught = f;
+    w.biteFish = null;
+    show(w, 'Hooked!');
+    return;
+  }
+  if (hook.caught) {
+    hook.y -= 300 * (1 / 60);
+    if (hook.y <= ROD.tipY + 20) {
+      const f = hook.caught;
+      w.money += f.value;
+      w.caught++;
+      w.caughtValue += f.value;
+      w.fish = w.fish.filter((x) => x !== f);
+      spawnFish(w, w.random);
+      hook.active = false;
+      hook.caught = null;
+      show(w, `Caught a ${Math.round(f.size)}cm fish for $${f.value}.`);
+    }
+    return;
+  }
+  hook.y -= 260 * (1 / 60);
+  if (hook.y < ROD.tipY + 20) { hook.active = false; }
+}
+
+export function endDay(w) {
+  w.state = STATE_OVER;
+  w.hook.active = false;
+  w.biteFish = null;
+}
+
+export function startDay(w) {
+  w.state = STATE_PLAY;
+  w.time = 0;
+  w.hook.active = false;
+  w.hook.caught = null;
+  w.biteFish = null;
+  for (const f of w.fish) f.state = FISH_STATE.IDLE;
+}
+
+export function buy(w, key) {
+  const item = SHOP[key];
+  if (!item || w.money < item.price) return false;
+  w.money -= item.price;
+  if (key === 'rod' || key === 'rod2' || key === 'rod3') w.rod = item;
+  if (key === 'bait' || key === 'bait2' || key === 'bait3') w.baitItem = item;
+  if (key === 'boat' || key === 'boat2') w.boat = item;
+  return true;
+}
+
+export function restock(w, amount) {
+  w.bait += amount;
+}
+
+function show(w, msg) {
+  w.message = msg;
+  w.messageTimer = 2.2;
 }
