@@ -54,20 +54,44 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then every file over its own cap, then every path over
- * GAME_PATH_MAX_BYTES, then the game's total bytes and file count.
+ * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap (`file cap:`), then every
+ * path over the path cap (`path cap:`), then every count over a count cap (`count cap:`).
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.message}`];
-  const walk = (d: string, rel: string): void => {
-    for (const name of readdirSync(d)) {
+  const lines: string[] = [];
+  const push = (line: string) => lines.push(line);
+  const walk = (d: string) => {
+    for (const name of readdirSyncSafe(d)) {
       const p = join(d, name);
-      const r = rel === '' ? name : `${rel}/${name}`;
-      const st = lstatSync(p);
-      if (st.isDirectory()) walk(p, r);
-      else if (st.size > caps.screenshots.max_bytes) lines.push(`${r}: ${st.size} > ${caps.screenshots.max_bytes}`);
+      const st = lstatSafe(p);
+      if (st === undefined) continue;
+      if (st.isDirectory()) walk(p);
+      else if (st.isFile()) reportFile(p);
     }
   };
-  walk(join(dir, label), '');
+  const reportFile = (p: string) => {
+    const bytes = statSafe(p)?.size ?? 0;
+    if (bytes > caps.text_max_bytes) push(`file cap: ${p} over ${caps.text_max_bytes} bytes (${bytes})`);
+    if (Buffer.byteLength(p, 'utf8') > GAME_PATH_MAX_BYTES) push(`path cap: ${p} over ${GAME_PATH_MAX_BYTES} bytes`);
+  };
+  push(`dossier cap: ${err.message}`);
+  walk(join(dir, label));
+  if (lines.length === 1) {
+    push(`count cap: ${label} has more than ${caps.game_max_files} files`);
+    push(`count cap: ${label} totals more than ${caps.game_max_bytes} bytes`);
+  }
   return lines.join('\n');
 }
+
+function readdirSyncSafe(d: string): string[] {
+  try { return readdirSync(d); } catch { return []; }
+}
+function lstatSafe(p: string) {
+  try { return lstatSync(p); } catch { return undefined; }
+}
+function statSafe(p: string) {
+  try { return statSync(p); } catch { return undefined; }
+}
+
+import { lstatSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, openSync, readSync } from 'node:fs';

@@ -15,23 +15,30 @@ const seed = Number(params.get('seed') ?? 1);
 
 const input = createInput();
 const world = createWorld(seed);
-const render = createRenderer(canvas);
+const renderer = createRenderer(canvas);
 
-if (shot) stageShot(world, shot, seed);
-
-let last = performance.now();
-let acc = 0;
-
-function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.1);
-  last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    step(world, input, STEP);
-    acc -= STEP;
-  }
-  render(world, input);
-  endFrame(input);
+if (shot) {
+  stageShot(world, shot, seed);
+  renderer.draw(world, 0);
+} else {
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    let act = 0;
+    act |= actionOf(input, 'Space');
+    act |= actionOf(input, 'KeyC');
+    act |= actionOf(input, 'KeyR');
+    act |= actionOf(input, 'ArrowUp');
+    act |= actionOf(input, 'KeyW');
+    act |= actionOf(input, 'KeyB');
+    act |= actionOf(input, 'KeyU');
+    act |= actionOf(input, 'Enter');
+    act |= actionOf(input, 'KeyQ');
+    step(world, act, dt);
+    renderer.draw(world, now / 1000);
+    endFrame(input);
+    requestAnimationFrame(frame);
+  };
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
