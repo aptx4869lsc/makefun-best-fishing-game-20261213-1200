@@ -17,29 +17,37 @@ export function createInput() {
   const pressed = new Set();
   const onKeyDown = (e) => {
     if (e.repeat) return;
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
     held.add(e.code);
-    if (CAST.has(e.code)) pressed.add(ACTION_CAST);
-    if (REEL.has(e.code)) pressed.add(ACTION_REEL);
-    if (SHOP.has(e.code)) pressed.add(ACTION_SHOP);
-    if (UPGRADE.has(e.code)) pressed.add(ACTION_UPGRADE);
-    if (START.has(e.code)) pressed.add(ACTION_START);
-    if (RESTART.has(e.code)) pressed.add(ACTION_RESTART);
+    pressed.add(e.code);
+    if (CAST.has(e.code) || REEL.has(e.code) || START.has(e.code)) e.preventDefault();
   };
   const onKeyUp = (e) => held.delete(e.code);
-  const onMouseDown = (e) => {
-    held.add(e.button === 0 ? 'Mouse0' : 'Mouse2');
-    pressed.add(ACTION_CAST);
-  };
-  const onMouseUp = (e) => held.delete(e.button === 0 ? 'Mouse0' : 'Mouse2');
+  const onBlur = () => held.clear();
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('mousedown', onMouseDown);
-  window.addEventListener('mouseup', onMouseUp);
-  window.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('blur', onBlur);
+  const mouse = { x: 0, y: 0, down: false };
+  const canvas = document.getElementById('game');
+  const toLocal = (e) => {
+    const r = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
+    mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
+  };
+  canvas.addEventListener('mousemove', toLocal);
+  canvas.addEventListener('mousedown', (e) => { toLocal(e); mouse.down = true; });
+  window.addEventListener('mouseup', () => { mouse.down = false; });
   return {
-    isDown(action) { return held.has(action) || [...held].some((k) => k.startsWith('Mouse')); },
-    wasPressed(action) { return pressed.has(action); },
+    held, mouse,
+    actions() {
+      const a = pressed;
+      if (a.has('Space') || a.has('KeyC')) a.add(ACTION_CAST);
+      if (a.has('KeyR') || a.has('ArrowUp') || a.has('KeyW')) a.add(ACTION_REEL);
+      if (a.has('KeyB')) a.add(ACTION_SHOP);
+      if (a.has('KeyU')) a.add(ACTION_UPGRADE);
+      if (a.has('Enter')) a.add(ACTION_START);
+      if (a.has('KeyN')) a.add(ACTION_RESTART);
+      return a;
+    },
     endFrame() { pressed.clear(); },
   };
 }
