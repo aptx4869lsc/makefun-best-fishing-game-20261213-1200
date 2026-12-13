@@ -12,34 +12,32 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
-  const input = {
-    actions: 0,
-    mouseX: 0,
-    mouseY: 0,
-    down: false,
-    endFrame() { this.actions = 0; },
-  };
-  const map = (e) => {
-    if (CAST.has(e.code)) return ACTION_CAST;
-    if (REEL.has(e.code)) return ACTION_REEL;
-    if (SHOP.has(e.code)) return ACTION_SHOP;
-    if (UPGRADE.has(e.code)) return ACTION_UPGRADE;
-    if (START.has(e.code)) return ACTION_START;
-    if (RESTART.has(e.code)) return ACTION_RESTART;
-    return 0;
-  };
-  window.addEventListener('keydown', (e) => {
+export function createInput() {
+  const down = new Set();
+  const pressed = new Set();
+  const onKeyDown = (e) => {
+    if (!down.has(e.code)) pressed.add(e.code);
+    down.add(e.code);
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-    input.actions |= map(e);
-  });
-  window.addEventListener('keyup', (e) => { input.actions &= ~map(e); });
-  canvas.addEventListener('mousemove', (e) => {
-    const r = canvas.getBoundingClientRect();
-    input.mouseX = (e.clientX - r.left) * (canvas.width / r.width);
-    input.mouseY = (e.clientY - r.top) * (canvas.height / r.height);
-  });
-  canvas.addEventListener('mousedown', () => { input.down = true; input.actions |= ACTION_CAST; });
-  window.addEventListener('mouseup', () => { input.down = false; });
-  return input;
+  };
+  const onKeyUp = (e) => { down.delete(e.code); };
+  const blur = () => { down.clear(); };
+  addEventListener('keydown', onKeyDown);
+  addEventListener('keyup', onKeyUp);
+  addEventListener('blur', blur);
+  return {
+    isDown: (code) => down.has(code),
+    isPressed: (code) => pressed.has(code),
+    endFrame: () => { pressed.clear(); },
+  };
+}
+
+export function actionOf(code) {
+  if (CAST.has(code)) return ACTION_CAST;
+  if (REEL.has(code)) return ACTION_REEL;
+  if (SHOP.has(code)) return ACTION_SHOP;
+  if (UPGRADE.has(code)) return ACTION_UPGRADE;
+  if (START.has(code)) return ACTION_START;
+  if (RESTART.has(code)) return ACTION_RESTART;
+  return 0;
 }

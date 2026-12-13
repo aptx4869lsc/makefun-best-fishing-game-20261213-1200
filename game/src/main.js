@@ -13,24 +13,36 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const renderer = createRenderer(canvas);
+const input = createInput();
 const world = createWorld(seed);
+const render = createRenderer(canvas);
 
-if (shot) stageShot(world, shot, seed);
+if (shot) {
+  stageShot(world, shot, seed);
+} else {
+  world.state = 'title';
+}
 
 let last = performance.now();
-let acc = 0;
-
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    step(world, STEP);
-    acc -= STEP;
+  if (!shot) {
+    if (world.state === 'title' && input.isPressed('Enter')) startDay(world);
+    if (world.state === 'shop' && input.isPressed('Enter')) nextDay(world);
+    if (world.state === 'over' && input.isPressed('Enter')) {
+      Object.assign(world, createWorld(seed));
+      world.state = 'title';
+    }
+    if (world.state === 'play' && input.isPressed('KeyB')) {
+      world.state = 'shop';
+    }
+    step(world, input, dt);
   }
-  renderer.draw(world);
+  render(world);
+  const status = document.getElementById('status');
+  if (status) status.textContent = `Reel Debt — day ${world.day} — ${world.state}`;
+  endFrame(input);
   requestAnimationFrame(frame);
 }
-
 requestAnimationFrame(frame);
