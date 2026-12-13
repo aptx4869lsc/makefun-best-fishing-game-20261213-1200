@@ -12,36 +12,33 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(target) {
+export function createInput() {
   const down = new Set();
   const pressed = new Set();
   const onKey = (e) => {
-    const code = e.code;
-    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
-    if (e.type === 'keydown') {
-      if (!down.has(code)) pressed.add(code);
-      down.add(code);
-    } else if (e.type === 'keyup') {
-      down.delete(code);
-    }
+    if (e.repeat) return;
+    down.add(e.code);
+    pressed.add(e.code);
   };
-  target.addEventListener('keydown', onKey);
-  target.addEventListener('keyup', onKey);
+  const onUp = (e) => { down.delete(e.code); };
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onUp);
   return {
-    isDown(action) {
-      const set = action === ACTION_CAST ? CAST : action === ACTION_REEL ? REEL
-        : action === ACTION_SHOP ? SHOP : action === ACTION_UPGRADE ? UPGRADE
-        : action === ACTION_START ? START : RESTART;
-      for (const code of down) if (set.has(code)) return true;
-      return false;
-    },
-    pressed(action) {
-      const set = action === ACTION_CAST ? CAST : action === ACTION_REEL ? REEL
-        : action === ACTION_SHOP ? SHOP : action === ACTION_UPGRADE ? UPGRADE
-        : action === ACTION_START ? START : RESTART;
-      for (const code of pressed) if (set.has(code)) return true;
-      return false;
+    actions() {
+      let a = 0;
+      if (pressedHas(pressed, CAST)) a |= ACTION_CAST;
+      if (down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW')) a |= ACTION_REEL;
+      if (pressedHas(pressed, SHOP)) a |= ACTION_SHOP;
+      if (pressedHas(pressed, UPGRADE)) a |= ACTION_UPGRADE;
+      if (pressedHas(pressed, START)) a |= ACTION_START;
+      if (pressedHas(pressed, RESTART)) a |= ACTION_RESTART;
+      return a;
     },
     endFrame() { pressed.clear(); },
   };
+}
+
+function pressedHas(set, codes) {
+  for (const c of codes) if (set.has(c)) return true;
+  return false;
 }

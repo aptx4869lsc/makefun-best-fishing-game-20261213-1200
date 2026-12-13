@@ -11,34 +11,30 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
+const seed = Number(params.get('seed') ?? '1');
 
+const input = createInput();
 const world = createWorld(seed);
-const input = createInput(window);
-const render = createRenderer(canvas);
+const renderer = createRenderer(canvas);
 
-if (shot) stageShot(world, shot, seed);
-
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.05);
-  last = now;
-  if (world.state === STATE_TITLE && input.pressed(ACTION_START)) startDay(world);
-  else if (world.state === STATE_PLAY) {
-    if (input.pressed(ACTION_SHOP)) world.state = STATE_SHOP;
-    else step(world, input, dt);
-  } else if (world.state === STATE_SHOP) {
-    if (input.pressed(ACTION_SHOP)) world.state = STATE_PLAY;
-    if (input.pressed(ACTION_UPGRADE)) {
-      const bait = world.bait === 'bait' ? 'bait2' : 'bait3';
-      if (world.money >= 20 && world.bait === 'bait') { world.money -= 8; world.bait = 'bait2'; }
-    }
-  } else if (world.state === STATE_OVER && input.pressed(ACTION_RESTART)) {
-    Object.assign(world, createWorld(seed));
-    startDay(world);
-  }
-  render(world);
-  endFrame(input);
+if (shot) {
+  stageShot(world, shot, seed);
+  renderer.draw(world);
+  document.getElementById('status').textContent = `Reel Debt — ${shot} seed ${seed}`;
+} else {
+  startDay(world);
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const actions = input.actions();
+    if (world.state === 'title' && (actions & 16)) startDay(world);
+    if (world.state === 'over' && (actions & 32)) { world.money = 20; world.day = 1; startDay(world); }
+    if (world.state === 'play') step(world, dt, actions);
+    if (world.state === 'shop' && (actions & 8)) world.state = 'play';
+    renderer.draw(world);
+    endFrame(input);
+    requestAnimationFrame(frame);
+  };
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
