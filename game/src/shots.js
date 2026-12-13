@@ -10,19 +10,19 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.cast = true;
-    world.hookY = 300;
-    world.hooked = world.fish[0];
-    world.hooked.state = 2;
+    world.hook.x = 640;
+    world.hook.y = 300;
+    world.fish.push({ x: 700, y: 320, size: 22, color: '#7fb3d5', state: 1 });
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.caught = [world.fish[0], world.fish[1]];
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.money = 120;
+    world.caught = 7;
+    world.money = 84;
     return;
   }
 }

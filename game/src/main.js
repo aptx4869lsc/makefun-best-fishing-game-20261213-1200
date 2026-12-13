@@ -10,36 +10,31 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
-const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
+const shotParam = params.get('shot');
+const seedParam = Number(params.get('seed') || 1);
 
 const input = createInput();
-const world = createWorld(seed);
+const world = createWorld(seedParam);
 const renderer = createRenderer(canvas);
-renderer.setWorld(world);
 
-if (shot) stageShot(world, shot, seed);
-else if (!params.has('autoplay')) world.state = STATE_TITLE;
+if (shotParam) {
+  stageShot(world, shotParam, seedParam);
+  renderer.draw(world, input);
+  return;
+}
 
 let last = performance.now();
-let shopCursor = 0;
-const shopKeys = ['rod2', 'rod3', 'bait2', 'bait3'];
+let acc = 0;
 
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
-  if (world.state === STATE_PLAY) step(world, input, dt);
-  if (world.state === STATE_TITLE && input.wasPressed([[ACTION_START, 'Enter']])) {
-    startDay(world);
+  acc += dt;
+  while (acc >= STEP) {
+    step(world, input, STEP);
+    acc -= STEP;
   }
-  if (world.state === STATE_SHOP) {
-    if (input.wasPressed([[ACTION_UPGRADE, 'KeyU']])) buy(world, shopKeys[shopCursor % shopKeys.length]);
-    if (input.wasPressed([[ACTION_SHOP, 'KeyB']])) nextDay(world);
-  }
-  if (world.state === STATE_OVER && input.wasPressed([[ACTION_RESTART, 'KeyN']])) {
-    world.state = STATE_TITLE;
-  }
-  renderer.draw();
+  renderer.draw(world, input);
   endFrame(input);
   requestAnimationFrame(frame);
 }
