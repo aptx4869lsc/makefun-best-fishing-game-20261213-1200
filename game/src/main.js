@@ -11,13 +11,13 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seedParam = Number(params.get('seed') || 1);
+const seed = Number(params.get('seed') ?? 1);
 
-const world = createWorld(seedParam);
-const input = createInput(window);
+const input = createInput(canvas);
+const world = createWorld(seed);
 const render = createRenderer(canvas);
 
-if (shot) stageShot(world, shot, seedParam);
+if (shot) stageShot(world, shot, seed);
 
 let last = performance.now();
 function frame(now) {
