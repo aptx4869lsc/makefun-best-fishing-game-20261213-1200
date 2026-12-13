@@ -22,6 +22,10 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
+// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
+// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
+// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
+// screenshots/ and dossier.json).
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -30,32 +34,62 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+  writeFileSync(
+    join(out, 'dossier.json'),
+    buildDossier(out, caps),
+  );
+writeFileSync(
+    join(out, 'dossier.json'),
+    buildDossier(out, caps),
+  );
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
+  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
+  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
 
+// ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
+
+/**
+ * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
+ * first: a cap (`dossier cap:`) with the path it is over, then the file's size in bytes, then the cap's own words.
+ */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const walk = (d: string, rel: string) => {
-    for (const entry of readdirSync(d, { withFileTypes: true })) {
-      const relPath = join(rel, entry.name);
-      if (relPath.length > caps.game_path_max_bytes) lines.push(`dossier cap: game_path_max_bytes ${caps.game_path_max_bytes} over ${relPath}`);
-      if (entry.isDirectory()) walk(join(d, entry.name), relPath);
-      else {
-        const bytes = lstatSync(join(d, entry.name)).size;
-        if (bytes > GAME_PATH_MAX_BYTES) lines.push(`dossier cap: game_path_max_bytes ${caps.game_path_max_bytes} over ${relPath}`);
-      }
+  const push = (cap: string, path: string, size: number) => {
+    lines.push(`dossier cap: ${cap} over ${path} (${size} bytes)`);
+  };
+  const walk = (rel: string, abs: string) => {
+    const st = existsSync(abs) ? statSafe(abs) : null;
+    if (rel === 'game/index.html' && st && st.size > INDEX_HTML_MAX_BYTES) push('index_html_max_bytes', rel, st.size);
+    if (rel.startsWith('game/') && Buffer.byteLength(rel, 'utf8') > GAME_PATH_MAX_BYTES) push('game_path_max_bytes', rel, Buffer.byteLength(rel, 'utf8'));
+    if (st && st.isDirectory()) {
+      for (const name of readdirSafe(abs)) walk(rel === '' ? name : `${rel}/${name}`, join(abs, name));
     }
   };
-  walk(join(out, dir), '');
-  for (const img of readdirSync(join(out, 'screenshots'))) {
-    const bytes = lstatSync(join(out, 'screenshots', img)).size;
-    if (bytes > caps.screenshots.max_bytes) lines.push(`dossier cap: screenshots.max_bytes ${caps.screenshots.max_bytes} over screenshots/${img}`);
-  }
-  lines.push(`dossier cap: ${err.message}`);
+  walk('', dir);
+  if (lines.length === 0) lines.push(String(err.message));
   return lines.join('\n');
+}
+
+function statSafe(p: string): { size: number; isDirectory(): boolean } | null {
+  try {
+    const s = lstatSafe(p);
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+function lstatSafe(p: string): { size: number; isDirectory(): boolean } {
+  const { lstatSync } = require('node:fs') as typeof import('node:fs');
+  const s = lstatSync(p);
+  return { size: s.size, isDirectory: () => s.isDirectory() };
+}
+
+function readdirSafe(p: string): string[] {
+  const { readdirSync } = require('node:fs') as typeof import('node:fs');
+  return readdirSync(p);
 }

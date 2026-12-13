@@ -13,33 +13,29 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput() {
-  const held = new Set();
+  const down = new Set();
   const pressed = new Set();
   const onKeyDown = (e) => {
-    if (e.repeat) return;
-    held.add(e.code);
-    pressed.add(e.code);
+    if (!down.has(e.code)) pressed.add(e.code);
+    down.add(e.code);
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   };
-  const onKeyUp = (e) => held.delete(e.code);
-  const onBlur = () => held.clear();
+  const onKeyUp = (e) => { down.delete(e.code); };
+  const endFrame = () => { pressed.clear(); };
   addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
-  addEventListener('blur', onBlur);
-  return {
-    held: () => held,
-    pressed: () => pressed,
-    endFrame() { pressed.clear(); },
-  };
+  return { down, pressed, endFrame };
 }
 
 export function readActions(input) {
+  const has = (set) => [...set].some((c) => input.pressed.has(c));
+  const held = (set) => [...set].some((c) => input.down.has(c));
   const actions = 0;
-  const codes = input.pressed();
-  if (codes.has('Space') || codes.has('KeyC')) actions |= ACTION_CAST;
-  if (codes.has('KeyR') || codes.has('ArrowUp') || codes.has('KeyW')) actions |= ACTION_REEL;
-  if (codes.has('KeyB')) actions |= ACTION_SHOP;
-  if (codes.has('KeyU')) actions |= ACTION_UPGRADE;
-  if (codes.has('Enter')) actions |= ACTION_START;
-  if (codes.has('KeyN')) actions |= ACTION_RESTART;
+  if (has(START)) actions |= ACTION_START;
+  if (has(RESTART)) actions |= ACTION_RESTART;
+  if (has(CAST)) actions |= ACTION_CAST;
+  if (held(REEL)) actions |= ACTION_REEL;
+  if (has(SHOP)) actions |= ACTION_SHOP;
+  if (has(UPGRADE)) actions |= ACTION_UPGRADE;
   return actions;
 }
