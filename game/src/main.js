@@ -10,24 +10,22 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
 
 const input = createInput(canvas);
-const world = createWorld(seed);
+const world = createWorld(shot ? Number(shot === 'play' ? 1 : 1) : 1);
 const renderer = createRenderer(canvas);
 
 if (shot) {
-  import('./shots.js').then(({ stageShot }) => {
-    stageShot(world, shot, seed);
-    renderer.draw(world);
-  });
+  const { stageShot } = await import('./shots.js');
+  stageShot(world, shot, 1);
+  renderer.draw(world, input);
 } else {
   let last = performance.now();
   const frame = (now) => {
-    const dt = Math.min((now - last) / 1000, 0.05);
+    const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    step(world, input, dt);
-    renderer.draw(world);
+    step(world, input.actions(), dt);
+    renderer.draw(world, input);
     endFrame(input);
     requestAnimationFrame(frame);
   };

@@ -15,33 +15,24 @@ const RESTART = new Set(['KeyN']);
 export function createInput(canvas) {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e, isDown) => {
-    const code = e.code;
-    if (isDown) {
-      if (!down.has(code)) pressed.add(code);
-      down.add(code);
-    } else {
-      down.delete(code);
-    }
-    if (CAST.has(code) || REEL.has(code)) e.preventDefault();
+  const onKey = (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
+    if (!down.has(e.code)) pressed.add(e.code);
+    down.add(e.code);
   };
-  addEventListener('keydown', (e) => onKey(e, true));
-  addEventListener('keyup', (e) => onKey(e, false));
-  canvas.addEventListener('mousedown', () => { pressed.add('MouseLeft'); down.add('MouseLeft'); });
-  addEventListener('mouseup', () => { down.delete('MouseLeft'); });
+  const onKeyUp = (e) => down.delete(e.code);
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onKeyUp);
   return {
-    isDown(action) {
-      if (action === ACTION_CAST) return [...CAST].some((c) => down.has(c)) || down.has('MouseLeft');
-      if (action === ACTION_REEL) return [...REEL].some((c) => down.has(c));
-      return false;
-    },
-    pressed(action) {
-      if (action === ACTION_START) return [...START].some((c) => pressed.has(c));
-      if (action === ACTION_RESTART) return [...RESTART].some((c) => pressed.has(c));
-      if (action === ACTION_SHOP) return [...SHOP].some((c) => pressed.has(c));
-      if (action === ACTION_UPGRADE) return [...UPGRADE].some((c) => pressed.has(c));
-      if (action === ACTION_CAST) return [...CAST].some((c) => pressed.has(c)) || pressed.has('MouseLeft');
-      return false;
+    actions() {
+      let a = 0;
+      if (down.has('Space') || down.has('KeyC')) a |= ACTION_CAST;
+      if (down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW')) a |= ACTION_REEL;
+      if (pressed.has('KeyB')) a |= ACTION_SHOP;
+      if (pressed.has('KeyU')) a |= ACTION_UPGRADE;
+      if (pressed.has('Enter')) a |= ACTION_START;
+      if (pressed.has('KeyN')) a |= ACTION_RESTART;
+      return a;
     },
     endFrame() { pressed.clear(); },
   };
