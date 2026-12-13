@@ -54,38 +54,45 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused (`dossier path:`) and the byte count that broke it.
+ * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap, then every path over the
+ * path cap, then every count over a count cap. Reads the tree once, so it is cheap on a small game and never touches
+ * the network.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [];
-  const push = (cap: string, path: string, bytes: number) => {
-    lines.push(`${label} cap: ${cap} (${path}, ${bytes} bytes)`);
+  const lines: string[] = [`dossier cap: ${err.message}`];
+  const walk = (d: string, rel: string): void => {
+    for (const name of readdirSyncSafe(d)) {
+      const full = join(d, name);
+      const childRel = rel ? `${rel}/${name}` : name;
+      const st = lstatSyncSafe(full);
+      if (!st) continue;
+      if (st.isDirectory()) walk(full, childRel);
+      else if (st.isFile()) {
+        if (st.size > caps.screenshots.max_bytes && childRel.startsWith('screenshots/'))
+          lines.push(`screenshots/${childRel.slice('screenshots/'.length)}: ${st.size} > ${caps.screenshots.max_bytes}`);
+        if (st.size > INDEX_HTML_MAX_BYTES && childRel === 'game/index.html')
+          lines.push(`game/index.html: ${st.size} > ${INDEX_HTML_MAX_BYTES}`);
+        if (st.size > GAME_PATH_MAX_BYTES && childRel.startsWith('game/'))
+          lines.push(`game/${childRel.slice('game/'.length)}: ${st.size} > ${GAME_PATH_MAX_BYTES}`);
+      }
+    }
   };
-  const walk = (rel: string): void => {
-    const abs = join(dir, rel);
-    let st;
-    try {
-      st = cpSync.statSync(abs);
-    } catch {
-      return;
-    }
-    if (st.isDirectory()) {
-      for (const name of cpSync.readdirSync(abs)) walk(join(rel, name));
-      return;
-    }
-    const bytes = st.size;
-    if (rel === 'dossier.json') {
-      if (bytes > DOSSIER_MAX_BYTES) push('dossier_max_bytes', rel, bytes);
-      return;
-    }
-    if (rel.startsWith('screenshots/')) {
-      if (bytes > DOSSIER_MAX_IMAGES) push('screenshot_max_bytes', rel, bytes);
-      return;
-    }
-    if (rel === 'game/index.html' && bytes > INDEX_HTML_MAX_BYTES) push('index_html_max_bytes', rel, bytes);
-    if (bytes > GAME_PATH_MAX_BYTES) push('game_path_max_bytes', rel, bytes);
-  };
-  walk('');
-  if (!lines.length) lines.push(`${label}: no cap broken, but buildDossier refused: ${err.message}`);
+  walk(dir, '');
   return lines.join('\n');
+}
+
+function readdirSyncSafe(d: string): string[] {
+  try {
+    return readdirSync(d);
+  } catch {
+    return [];
+  }
+}
+
+function lstatSyncSafe(p: string) {
+  try {
+    return lstatSync(p);
+  } catch {
+    return null;
+  }
 }

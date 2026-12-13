@@ -10,53 +10,35 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed') || 1);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput(canvas);
 const world = createWorld(seed);
+const input = createInput(window);
 const renderer = createRenderer(canvas);
+renderer.setWorld(world);
 
 if (shot) stageShot(world, shot);
 
-let last = 0;
-let acc = 0;
-
-function frame(t) {
-  if (!last) last = t;
-  const dt = Math.min((t - last) / 1000, 0.1);
-  last = t;
-  acc += dt;
-  while (acc >= STEP) {
-    update();
-    acc -= STEP;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const actions = input.consume();
+  if (world.state === STATE_TITLE && actions.start) startDay(world);
+  if (world.state === STATE_PLAY) {
+    if (actions.cast) cast(world);
+    if (actions.reel) reel(world);
+    if (actions.shop) restock(world);
+    if (actions.upgrade) buy(world, 'rod2');
+    step(world, dt);
+    if (world.hook.active && world.hook.fish) hookFish(world, world.hook.fish);
+    if (world.time >= 90) endDay(world);
   }
-  renderer.draw(world, input);
-  input.endFrame();
+  if (world.state === STATE_OVER && actions.restart) {
+    location.reload();
+  }
+  renderer.draw();
   requestAnimationFrame(frame);
 }
-
-function update() {
-  const a = input.actions();
-  if (world.state === STATE_TITLE) {
-    if (a & ACTION_START) startDay(world);
-    return;
-  }
-  if (world.state === STATE_OVER) {
-    if (a & ACTION_RESTART) startDay(world);
-    return;
-  }
-  if (a & ACTION_SHOP) {
-    world.state = world.state === STATE_SHOP ? STATE_PLAY : STATE_SHOP;
-    return;
-  }
-  if (world.state === STATE_SHOP) {
-    if (a & ACTION_UPGRADE) buy(world);
-    return;
-  }
-  if (a & ACTION_CAST) cast(world);
-  if (a & ACTION_REEL) reel(world, STEP);
-  step(world, STEP);
-}
-
 requestAnimationFrame(frame);
