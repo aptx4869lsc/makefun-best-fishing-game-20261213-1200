@@ -54,28 +54,28 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, a screenshot (`screenshot cap:`) with the file and its cap,
- * a game file (`game cap:`) with the path and its cap, or the dossier itself (`dossier cap:`) with the byte count.
+ * first: a cap (`dossier cap:`) with the path and byte count it is over, then every file over a byte cap, then every
+ * path over a length cap, then every count over a count cap.
  */
-function refusalReport(dir: string, gameDir: string, caps: DossierCaps, err: DossierError): string {
+function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const add = (line: string) => { if (!lines.includes(line)) lines.push(line); };
-  for (const name of Object.keys(caps) as (keyof DossierCaps)[]) {
-    const cap = caps[name];
-    if (typeof cap === 'number') {
-      add(`dossier cap: ${name} is ${cap}`);
-    } else if (name === 'screenshots') {
-      add(`dossier cap: screenshots.max is ${cap.max}`);
-      add(`dossier cap: screenshots.max_bytes is ${cap.max_bytes}`);
+  const push = (line: string) => lines.push(line);
+  const walk = (rel: string): void => {
+    const abs = join(dir, rel);
+    const st = statSync(abs);
+    if (st.isDirectory()) {
+      for (const name of readdirSync(abs).sort()) walk(rel === '' ? name : `${rel}/${name}`);
+      return;
     }
-  }
-  add(`dossier cap: text_max_bytes is ${caps.text_max_bytes}`);
-  add(`dossier cap: game_max_files is ${caps.game_max_files}`);
-  add(`dossier cap: game_max_bytes is ${caps.game_max_bytes}`);
-  add(`dossier cap: game_path_max_bytes is ${caps.game_path_max_bytes}`);
-  add(`dossier cap: index_html_max_bytes is ${INDEX_HTML_MAX_BYTES}`);
-  add(`dossier cap: dossier_max_bytes is ${DOSSIER_MAX_BYTES}`);
-  add(`dossier cap: dossier_max_images is ${DOSSIER_MAX_IMAGES}`);
-  add(`dossier cap: ${err.message}`);
+    const bytes = byteLength(abs);
+    if (bytes > caps.text_max_bytes) push(`dossier cap: text_max_bytes: ${rel} is ${bytes} bytes, over by ${bytes - caps.text_max_bytes}`);
+    if (bytes > caps.game_path_max_bytes) push(`dossier cap: game_path_max_bytes: ${rel} is ${bytes} bytes, over by ${bytes - caps.game_path_max_bytes}`);
+  };
+  push(`dossier cap: ${err.message}`);
+  walk(label);
   return lines.join('\n');
+}
+
+function byteLength(path: string): number {
+  return readFileSync(path).length;
 }
