@@ -12,34 +12,29 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput() {
+export function createInput(target) {
+  const down = new Set();
   const pressed = new Set();
-  const once = new Set();
-  const onKeyDown = (e) => {
-    if (e.repeat) return;
-    pressed.add(e.code);
-    once.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
+  const onKey = (e, isDown) => {
+    const code = e.code;
+    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
+    if (isDown && !down.has(code)) pressed.add(code);
+    if (isDown) down.add(code); else down.delete(code);
   };
-  const onKeyUp = (e) => pressed.delete(e.code);
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
+  target.addEventListener('keydown', (e) => onKey(e, true));
+  target.addEventListener('keyup', (e) => onKey(e, false));
   return {
-    down(code) { return pressed.has(code); },
-    pressedActions() {
-      const a = ACTION_CAST | ACTION_REEL | ACTION_SHOP | ACTION_UPGRADE | ACTION_START | ACTION_RESTART;
-      let out = 0;
-      if (CAST.has(...[...once])) out |= ACTION_CAST;
-      for (const code of once) {
-        if (CAST.has(code)) out |= ACTION_CAST;
-        if (REEL.has(code)) out |= ACTION_REEL;
-        if (SHOP.has(code)) out |= ACTION_SHOP;
-        if (UPGRADE.has(code)) out |= ACTION_UPGRADE;
-        if (START.has(code)) out |= ACTION_START;
-        if (RESTART.has(code)) out |= ACTION_RESTART;
-      }
-      once.clear();
-      return out;
+    actions() {
+      const a = down;
+      return {
+        cast: [...pressed].some((c) => CAST.has(c)) || down.has('Space'),
+        reel: [...REEL].some((c) => down.has(c)),
+        shop: [...pressed].some((c) => SHOP.has(c)),
+        upgrade: [...pressed].some((c) => UPGRADE.has(c)),
+        start: [...pressed].some((c) => START.has(c)),
+        restart: [...pressed].some((c) => RESTART.has(c)),
+      };
     },
+    endFrame() { pressed.clear(); },
   };
 }

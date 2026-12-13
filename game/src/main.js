@@ -13,23 +13,23 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput();
-const renderer = createRenderer(canvas);
+const input = createInput(window);
 const world = createWorld(seed);
+const renderer = createRenderer(canvas);
 
 if (shot) stageShot(world, shot, seed);
-else if (world.state === STATE_TITLE) { /* title shown until Enter */ }
 
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!shot) {
-    const actions = input.pressedActions();
-    if (actions & ACTION_CAST) { /* cast handled in step */ }
-    step(world, dt, actions);
+  for (let i = 0; i < Math.ceil(dt / STEP); i++) {
+    step(world, input.actions());
+    input.endFrame();
   }
-  renderer.draw(world);
+  renderer.draw(world, world.hookY);
+  document.getElementById('status').textContent =
+    world.state === STATE_PLAY ? `day ${world.day} money ${world.money} caught ${world.caught}` : world.state;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

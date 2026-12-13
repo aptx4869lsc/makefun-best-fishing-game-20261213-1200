@@ -11,23 +11,21 @@ export function stageShot(world, kind, seed) {
     world.time = 12;
     world.cast = true;
     world.hookY = 300;
-    world.hookTarget = 300;
-    world.hooked = null;
-    world.biteTimer = 0.01;
-    for (let i = 0; i < 3; i++) step(world, STEP, 0);
+    world.fish = [
+      { kind: { name: 'Bass', color: '#4f7a5a' }, size: 28, x: 640, y: 320, vx: 0, state: 1, biteT: 0.8, pull: 0, value: 9 },
+      { kind: { name: 'Perch', color: '#d9a441' }, size: 20, x: 500, y: 420, vx: 20, state: 0, biteT: 0, pull: 0, value: 5 },
+    ];
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.dayWorth = 27;
-    world.dayCaught = 4;
-    world.dayValue = 32;
-    world.money = 47;
+    world.dayWorth = 34;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.totalValue = 214;
+    world.caught = 7;
+    world.total = 61;
     return;
   }
 }
