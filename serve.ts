@@ -14,20 +14,22 @@ const types: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
 };
 
 createServer((req, res) => {
-  const url = normalize(join(root, decodeURIComponent(req.url ?? '/')));
-  if (!url.startsWith(root + sep) && url !== root) {
+  const url = decodeURIComponent(req.url || '/').split('?')[0];
+  const path = normalize(join(root, url));
+  if (!path.startsWith(root + sep) && path !== root) {
     res.writeHead(403).end('forbidden');
     return;
   }
-  createReadStream(url).on('open', () => {
-    res.writeHead(200, { 'Content-Type': types[extname(url)] ?? 'application/octet-stream' });
-    createReadStream(url).pipe(res);
-  }).on('error', () => {
+  try {
+    const st = statSync(path);
+    if (!st.isFile()) { res.writeHead(404).end('not found'); return; }
+    res.writeHead(200, { 'Content-Type': types[extname(path)] || 'application/octet-stream' });
+    createReadStream(path).pipe(res);
+  } catch {
     res.writeHead(404).end('not found');
-  });
-}).listen(port, () => {
-  console.log(`Reel Debt running at http://localhost:${port}`);
-});
+  }
+}).listen(port, () => console.log('http://localhost:' + port));
