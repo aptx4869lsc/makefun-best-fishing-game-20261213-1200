@@ -17,7 +17,7 @@ export const SHOP = {
 };
 export const START_MONEY = 20;
 export const START_BAIT = 'worms';
+export const DOCK_FEE = 5;
 export const DAY_SECONDS = 90;
 export const MAX_DAY = 8;
-export const DOCK_FEE = 5;
-export const LEVEL_UP = 10;
+export const LEVEL_UP = 3;

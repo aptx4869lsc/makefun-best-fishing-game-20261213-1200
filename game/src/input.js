@@ -13,38 +13,24 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput(target) {
-  const down = new Set();
+  const keys = new Set();
   const pressed = new Set();
-  const codes = { cast: CAST, reel: REEL, shop: SHOP, upgrade: UPGRADE, start: START, restart: RESTART };
-
-  function onKey(e) {
-    const code = e.code;
-    if (e.type === 'keydown') {
-      if (!down.has(code)) pressed.add(code);
-      down.add(code);
-    } else {
-      down.delete(code);
-    }
-  }
-
-  target.addEventListener('keydown', onKey);
-  target.addEventListener('keyup', onKey);
-
+  const onKeyDown = (e) => {
+    if (e.repeat) return;
+    keys.add(e.code);
+    pressed.add(e.code);
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  };
+  const onKeyUp = (e) => { keys.delete(e.code); };
+  target.addEventListener('keydown', onKeyDown);
+  target.addEventListener('keyup', onKeyUp);
   return {
-    down,
-    pressed,
+    isDown(code) { return keys.has(code); },
+    justPressed(code) { return pressed.has(code); },
     endFrame() { pressed.clear(); },
-    action(name) {
-      const set = codes[name];
-      if (!set) return false;
-      for (const code of set) if (pressed.has(code)) return true;
-      return false;
-    },
-    held(name) {
-      const set = codes[name];
-      if (!set) return false;
-      for (const code of set) if (down.has(code)) return true;
-      return false;
+    dispose() {
+      target.removeEventListener('keydown', onKeyDown);
+      target.removeEventListener('keyup', onKeyUp);
     },
   };
 }
