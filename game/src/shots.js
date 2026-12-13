@@ -11,17 +11,18 @@ export function stageShot(world, kind, seed) {
     world.time = 12;
     world.cast = true;
     world.hookY = 300;
+    world.lineEndY = 300;
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.cash = 85;
+    world.dayWorth = 34;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.caught = 7;
-    world.paid = 120;
+    world.totalCaught = 9;
+    world.totalValue = 78;
     return;
   }
 }

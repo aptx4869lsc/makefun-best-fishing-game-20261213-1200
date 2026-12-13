@@ -11,30 +11,23 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') || 1);
+const seed = Number(params.get('seed') ?? 1);
 
 const input = createInput();
 const world = createWorld(seed);
-const renderer = createRenderer(canvas);
+const render = createRenderer(canvas);
 
 if (shot) stageShot(world, shot, seed);
 
-let acc = 0;
 let last = performance.now();
-
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    step(world, input, STEP);
-    acc -= STEP;
-  }
-  renderer.draw(world);
+  step(world, input, dt);
+  render(world);
   const status = document.getElementById('status');
-  if (status) status.textContent = world.log.slice(-1).join(' ');
+  status.textContent = 'Reel Debt — Day ' + world.day + ' — $' + world.money + ' — caught ' + world.totalCaught;
   endFrame(input);
   requestAnimationFrame(frame);
 }
-
 requestAnimationFrame(frame);
