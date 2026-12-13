@@ -13,19 +13,47 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput(canvas) {
-  const down = new Set();
+  const keys = new Set();
   const pressed = new Set();
-  const onKey = (e, isDown) => {
-    if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
-    if (isDown && !down.has(e.code)) pressed.add(e.code);
-    if (isDown) down.add(e.code); else down.delete(e.code);
-  };
-  window.addEventListener('keydown', (e) => onKey(e, true));
-  window.addEventListener('keyup', (e) => onKey(e, false));
-  canvas.addEventListener('mousedown', () => pressed.add('MouseLeft'));
+  const mouse = { x: 0, y: 0, down: false };
+
+  function onKeyDown(e) {
+    if (e.repeat) return;
+    keys.add(e.code);
+    pressed.add(e.code);
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  }
+  function onKeyUp(e) { keys.delete(e.code); }
+  function onMouseMove(e) {
+    const r = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
+    mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
+  }
+  function onMouseDown(e) { mouse.down = true; pressed.add('Mouse' + e.button); onMouseMove(e); }
+  function onMouseUp(e) { mouse.down = false; }
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('mousemove', onMouseMove);
+  canvas.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mouseup', onMouseUp);
+
   return {
-    isDown: (codes) => codes.some((c) => down.has(c)),
-    wasPressed: (codes) => codes.some((c) => pressed.has(c)),
-    endFrame: () => pressed.clear(),
+    keys, pressed, mouse,
+    down(action) {
+      if (action === ACTION_CAST) return CAST.some((k) => keys.has(k)) || mouse.down;
+      if (action === ACTION_REEL) return REEL.some((k) => keys.has(k));
+      return false;
+    },
+    hit(action) {
+      if (action === ACTION_CAST) return CAST.some((k) => pressed.has(k)) || pressed.has('Mouse0');
+      if (action === ACTION_REEL) return REEL.some((k) => pressed.has(k));
+      if (action === ACTION_SHOP) return pressed.has('KeyB');
+      if (action === ACTION_UPGRADE) return pressed.has('KeyU');
+      if (action === ACTION_START) return START.some((k) => pressed.has(k));
+      if (action === ACTION_RESTART) return RESTART.some((k) => pressed.has(k));
+      return false;
+    },
+    endFrame() { pressed.clear(); },
   };
 }
