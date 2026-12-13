@@ -22,10 +22,6 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
-// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
-// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
-// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
-// screenshots/ and dossier.json).
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -33,49 +29,45 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+
 try {
-  writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
-writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
+  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
-  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
-  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
 
-// ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
-
-/**
- * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path and byte count it is over, then every file over a byte cap, then every
- * path over a length cap, then every count over a count cap.
- */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const push = (line: string) => lines.push(line);
-  const walk = (rel: string): void => {
-    const abs = join(dir, rel);
-    const st = statSync(abs);
-    if (st.isDirectory()) {
-      for (const name of readdirSync(abs).sort()) walk(rel === '' ? name : `${rel}/${name}`);
-      return;
+  const seen = new Set<string>();
+  const walk = (d: string) => {
+    for (const e of entries(d)) {
+      const p = join(d, e);
+      if (isDir(p)) walk(p);
+      else check(p);
     }
-    const bytes = byteLength(abs);
-    if (bytes > caps.text_max_bytes) push(`dossier cap: text_max_bytes: ${rel} is ${bytes} bytes, over by ${bytes - caps.text_max_bytes}`);
-    if (bytes > caps.game_path_max_bytes) push(`dossier cap: game_path_max_bytes: ${rel} is ${bytes} bytes, over by ${bytes - caps.game_path_max_bytes}`);
   };
-  push(`dossier cap: ${err.message}`);
-  walk(label);
+  const entries = (d: string) => {
+    try { return require('node:fs').readdirSync(d); } catch { return []; }
+  };
+  const isDir = (p: string) => {
+    try { return require('node:fs').statSync(p).isDirectory(); } catch { return false; }
+  };
+  const check = (p: string) => {
+    const rel = p.slice(dir.length + 1);
+    if (seen.has(rel)) return;
+    seen.add(rel);
+    const size = fileSize(p);
+    if (size > caps.text_max_bytes) lines.push('dossier cap: ' + rel + ' over text_max_bytes ' + caps.text_max_bytes);
+    if (rel.startsWith('screenshots/') && size > caps.screenshots.max_bytes) lines.push('dossier cap: ' + rel + ' over screenshot max_bytes ' + caps.screenshots.max_bytes);
+    if (Buffer.byteLength(rel) > caps.game_path_max_bytes) lines.push('dossier cap: ' + rel + ' over game_path_max_bytes ' + caps.game_path_max_bytes);
+  };
+  const fileSize = (p: string) => {
+    try { return require('node:fs').statSync(p).size; } catch { return 0; }
+  };
+  walk(dir);
+  lines.push(err.message);
   return lines.join('\n');
-}
-
-function byteLength(path: string): number {
-  return readFileSync(path).length;
 }

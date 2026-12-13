@@ -12,21 +12,21 @@ export function stageShot(world, kind, seed) {
     world.cast = true;
     world.hook.cast = true;
     world.hook.depth = 120;
-    world.hook.x = ROD.tipX;
-    world.hook.y = FIELD.waterY + 120;
-    for (let i = 0; i < 3; i++) step(world, STEP, 0);
+    world.hook.x = ROD.tipX + 10;
+    world.hook.y = ROD.tipY + 40 + 120;
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.dayWorth = 34;
-    world.totalWorth = 88;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.totalWorth = 240;
-    world.day = 8;
+    world.dayCaught = [
+      { name: 'Bluegill', value: 3, size: 16 },
+      { name: 'Bass', value: 9, size: 28 },
+      { name: 'Pike', value: 16, size: 38 },
+    ];
     return;
   }
 }
