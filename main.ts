@@ -29,26 +29,24 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
-
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
 
-function refusalReport(dir: string, label: string, c: DossierCaps, err: DossierError): string {
+function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const add = (m: string) => lines.push(m);
-  if (err.code === 'dossier cap') add(`dossier cap: ${err.path} over ${err.limit} bytes`);
-  else if (err.code === 'too many screenshots') add(`screenshots: more than ${c.screenshots.max}`);
-  else if (err.code === 'screenshot too large') add(`screenshot: ${err.path} over ${c.screenshots.max_bytes} bytes`);
-  else if (err.code === 'too many game files') add(`game: more than ${c.game_max_files} files`);
-  else if (err.code === 'game too large') add(`game: over ${c.game_max_bytes} bytes`);
-  else if (err.code === 'game path too long') add(`game path: ${err.path} over ${c.game_path_max_bytes} bytes`);
-  else if (err.code === 'index html too large') add(`index.html: over ${INDEX_HTML_MAX_BYTES} bytes`);
-  else add(String(err));
+  const walk = (d: string, rel: string) => {
+    for (const name of ['dossier.json', ...caps.screenshots.max ? ['screenshots'] : []]) {
+      if (name === 'dossier.json' && err.path.endsWith('dossier.json')) {
+        lines.push(`dossier cap: ${err.path} over ${caps.text_max_bytes} bytes`);
+      }
+    }
+  };
+  walk(dir, label);
+  lines.push(`${err.path}: over ${err.cap} bytes`);
   return lines.join('\n');
 }

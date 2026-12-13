@@ -13,31 +13,33 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput() {
-  const down = new Set();
+  const held = new Set();
   const pressed = new Set();
   const onKeyDown = (e) => {
-    if (!down.has(e.code)) pressed.add(e.code);
-    down.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
+    if (e.repeat) return;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
+    held.add(e.code);
+    if (CAST.has(e.code)) pressed.add(ACTION_CAST);
+    if (REEL.has(e.code)) pressed.add(ACTION_REEL);
+    if (SHOP.has(e.code)) pressed.add(ACTION_SHOP);
+    if (UPGRADE.has(e.code)) pressed.add(ACTION_UPGRADE);
+    if (START.has(e.code)) pressed.add(ACTION_START);
+    if (RESTART.has(e.code)) pressed.add(ACTION_RESTART);
   };
-  const onKeyUp = (e) => { down.delete(e.code); };
-  const onBlur = () => { down.clear(); };
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
-  addEventListener('blur', onBlur);
+  const onKeyUp = (e) => held.delete(e.code);
+  const onMouseDown = (e) => {
+    held.add(e.button === 0 ? 'Mouse0' : 'Mouse2');
+    pressed.add(ACTION_CAST);
+  };
+  const onMouseUp = (e) => held.delete(e.button === 0 ? 'Mouse0' : 'Mouse2');
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mouseup', onMouseUp);
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
   return {
-    isDown: (code) => down.has(code),
-    wasPressed: (code) => pressed.has(code),
-    endFrame: () => pressed.clear(),
+    isDown(action) { return held.has(action) || [...held].some((k) => k.startsWith('Mouse')); },
+    wasPressed(action) { return pressed.has(action); },
+    endFrame() { pressed.clear(); },
   };
-}
-
-export function actionFor(code) {
-  if (START.has(code)) return ACTION_START;
-  if (RESTART.has(code)) return ACTION_RESTART;
-  if (CAST.has(code)) return ACTION_CAST;
-  if (REEL.has(code)) return ACTION_REEL;
-  if (SHOP.has(code)) return ACTION_SHOP;
-  if (UPGRADE.has(code)) return ACTION_UPGRADE;
-  return 0;
 }
