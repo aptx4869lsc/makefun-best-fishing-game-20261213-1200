@@ -16,29 +16,34 @@ export function createInput(canvas) {
   const keys = new Set();
   const pressed = new Set();
   const onKeyDown = (e) => {
-    if (!keys.has(e.code)) pressed.add(e.code);
+    if (e.repeat) return;
     keys.add(e.code);
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    pressed.add(e.code);
+    if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
   };
   const onKeyUp = (e) => keys.delete(e.code);
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
-  canvas.addEventListener('click', () => pressed.add('Space'));
+  const onClick = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    mouse.x = x; mouse.y = y; mouse.down = true; mouse.clicked = true;
+  };
+  const onMove = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    mouse.y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+  };
+  const mouse = { x: 640, y: 360, down: false, clicked: false };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('mousedown', onClick);
+  canvas.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', () => { mouse.down = false; });
   return {
-    down(code) { return keys.has(code); },
-    take(action) {
-      let hit = false;
-      for (const code of pressed) {
-        const sets = [CAST, REEL, SHOP, UPGRADE, START, RESTART];
-        const idx = sets.findIndex((s) => s.has(code));
-        if (idx >= 0 && (action & (1 << idx))) hit = true;
-      }
-      pressed.clear();
-      return hit;
-    },
-    dispose() {
-      removeEventListener('keydown', onKeyDown);
-      removeEventListener('keyup', onKeyUp);
-    },
+    mouse,
+    isDown(code) { return keys.has(code); },
+    wasPressed(code) { return pressed.has(code); },
+    anyPressed(set) { for (const c of set) if (pressed.has(c)) return true; return false; },
+    endFrame() { pressed.clear(); mouse.clicked = false; },
   };
 }

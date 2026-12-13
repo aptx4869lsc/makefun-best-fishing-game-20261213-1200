@@ -54,44 +54,26 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then every file over its own cap, then every path over
- * game_path_max_bytes, then the total over game_max_bytes, then the file count over game_max_files, then the
- * screenshots over their caps, then the dossier text over text_max_bytes, then the images over DOSSIER_MAX_IMAGES.
+ * first: a cap (`dossier cap:`) with the path it is over, then every file over its own cap.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const push = (line: string) => lines.push(line);
-  const walk = (d: string, rel: string) => {
-    for (const name of readdirSafe(d)) {
-      const full = join(d, name);
-      const r = rel ? `${rel}/${name}` : name;
-      const st = lstatSafe(full);
-      if (!st) continue;
-      if (st.isDirectory()) walk(full, r);
-      else {
-        const bytes = st.size;
-        if (bytes > caps.game_max_bytes) push(`${label} cap: ${r} is ${bytes} bytes over the ${caps.game_max_bytes}-byte cap`);
-        if (Buffer.byteLength(r, 'utf8') > GAME_PATH_MAX_BYTES) push(`${label} path cap: ${r} is ${Buffer.byteLength(r, 'utf8')} bytes over the ${GAME_PATH_MAX_BYTES}-byte cap`);
-      }
+  const add = (text: string) => lines.push(text);
+  const walk = (rel: string) => {
+    const abs = join(dir, rel);
+    let st: ReturnType<typeof statSync>;
+    try {
+      st = statSync(abs);
+    } catch {
+      return;
     }
+    if (st.isDirectory()) {
+      for (const name of readdirSync(abs)) walk(join(rel, name));
+      return;
+    }
+    if (st.size > caps.text_max_bytes) add(`dossier cap: text_max_bytes ${caps.text_max_bytes} over ${rel} (${st.size})`);
   };
-  walk(join(dir, label), '');
-  push(`dossier cap: ${err.message}`);
+  if (err.code === 'dossier_cap') add(`dossier cap: ${err.cap} ${err.limit} over ${err.path} (${err.actual})`);
+  walk(label);
   return lines.join('\n');
-}
-
-function readdirSafe(d: string): string[] {
-  try {
-    return readdirSync(d);
-  } catch {
-    return [];
-  }
-}
-
-function lstatSafe(p: string) {
-  try {
-    return lstatSync(p);
-  } catch {
-    return null;
-  }
 }

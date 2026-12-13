@@ -10,61 +10,22 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
-const shotMode = params.get('shot');
-const seedParam = params.get('seed');
-const seed = seedParam ? Number(seedParam) || 1 : 1;
+const seed = Number(params.get('seed') || 1);
+const shot = params.get('shot');
 
-const input = createInput(canvas);
 const world = createWorld(seed);
-const renderer = createRenderer(canvas);
+const input = createInput(canvas);
+const render = createRenderer(canvas);
 
-if (shotMode) {
-  stageShot(world, shotMode);
-} else {
-  world.state = STATE_TITLE;
-}
+if (shot) stageShot(world, shot);
 
-let last = 0;
-let acc = 0;
-let running = true;
-
-function frame(t) {
-  if (!running) return;
-  if (!last) last = t;
-  let dt = (t - last) / 1000;
-  last = t;
-  if (dt > 0.25) dt = 0.25;
-  acc += dt;
-  while (acc >= STEP) {
-    update();
-    acc -= STEP;
-  }
-  renderer.draw(world);
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!shot) step(world, input, dt);
+  render(world);
+  input.endFrame();
   requestAnimationFrame(frame);
 }
-
-function update() {
-  if (world.state === STATE_TITLE) {
-    if (input.take(ACTION_START)) startDay(world);
-    return;
-  }
-  if (world.state === STATE_OVER) {
-    if (input.take(ACTION_RESTART)) {
-      world.state = STATE_TITLE;
-      world.money = 20;
-      world.day = 1;
-    }
-    return;
-  }
-  if (world.state === STATE_SHOP) {
-    if (input.take(ACTION_SHOP)) world.state = STATE_PLAY;
-    if (input.take(ACTION_UPGRADE)) buy(world, 'rod2');
-    return;
-  }
-  if (input.take(ACTION_CAST)) world.cast = true;
-  if (input.take(ACTION_REEL)) world.reeling = true;
-  if (input.take(ACTION_SHOP)) world.state = STATE_SHOP;
-  step(world, STEP);
-}
-
 requestAnimationFrame(frame);

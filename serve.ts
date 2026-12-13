@@ -17,26 +17,17 @@ const types: Record<string, string> = {
   '.svg': 'image/svg+xml',
 };
 
-createServer((req, res) => {
-  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
-  let path = decodeURIComponent(url.pathname);
-  if (path === '/') path = '/index.html';
-  const full = normalize(join(root, path));
-  if (!full.startsWith(root + sep)) {
-    res.writeHead(403).end('forbidden');
-    return;
-  }
-  try {
-    const st = statSync(full);
-    if (!st.isFile()) {
-      res.writeHead(404).end('not found');
-      return;
-    }
-    res.writeHead(200, { 'content-type': types[extname(full)] ?? 'application/octet-stream' });
-    createReadStream(full).pipe(res);
-  } catch {
-    res.writeHead(404).end('not found');
-  }
-}).listen(port, () => {
-  console.log(`Reel Debt serving on http://localhost:${port}`);
+const server = createServer((req, res) => {
+  const urlPath = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+  const rel = normalize(urlPath).replace(/^([/\\])+/, '');
+  const abs = join(root, rel);
+  if (!abs.startsWith(root + sep) && abs !== root) { res.writeHead(403); res.end(); return; }
+  statSync(abs);
+  const type = types[extname(abs)] ?? 'application/octet-stream';
+  res.writeHead(200, { 'Content-Type': type });
+  createReadStream(abs).pipe(res);
+});
+
+server.listen(port, () => {
+  console.log(`Serving ${root} at http://localhost:${port}`);
 });
