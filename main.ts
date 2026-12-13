@@ -54,44 +54,31 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap (`file cap:`), then every
- * path over the path cap (`path cap:`), then every count over a count cap (`count cap:`).
+ * first: a cap (`dossier cap:`) with the path it is over (`game/...`), a count (`too many files:`) with the number it
+ * is over, or a size (`too big:`) with the bytes over the cap. Reads the tree once, so it is cheap to call after a
+ * refusal to see the rest before fixing anything.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [];
-  const push = (line: string) => lines.push(line);
-  const walk = (d: string) => {
-    for (const name of readdirSyncSafe(d)) {
-      const p = join(d, name);
-      const st = lstatSafe(p);
-      if (st === undefined) continue;
-      if (st.isDirectory()) walk(p);
-      else if (st.isFile()) reportFile(p);
-    }
-  };
-  const reportFile = (p: string) => {
-    const bytes = statSafe(p)?.size ?? 0;
-    if (bytes > caps.text_max_bytes) push(`file cap: ${p} over ${caps.text_max_bytes} bytes (${bytes})`);
-    if (Buffer.byteLength(p, 'utf8') > GAME_PATH_MAX_BYTES) push(`path cap: ${p} over ${GAME_PATH_MAX_BYTES} bytes`);
-  };
-  push(`dossier cap: ${err.message}`);
-  walk(join(dir, label));
-  if (lines.length === 1) {
-    push(`count cap: ${label} has more than ${caps.game_max_files} files`);
-    push(`count cap: ${label} totals more than ${caps.game_max_bytes} bytes`);
+  const lines: string[] = [`dossier refused: ${err.message}`];
+  const push = (line: string) => { if (lines.length < 40) lines.push(line); };
+  if (err.caps === 'text_max_bytes') {
+    push(`dossier cap: text_max_bytes ${caps.text_max_bytes} — dossier.json is over it; shorten the copy, the title or the notes`);
+  }
+  if (err.caps === 'screenshots') {
+    push(`dossier cap: screenshots max ${caps.screenshots.max} — ${label}/screenshots holds more than that; drop the extras`);
+    push(`dossier cap: screenshots max_bytes ${caps.screenshots.max_bytes} — one of ${label}/screenshots is over it; shrink it`);
+  }
+  if (err.caps === 'game_max_files') {
+    push(`dossier cap: game_max_files ${caps.game_max_files} — ${label}/ holds more files than that; drop some`);
+  }
+  if (err.caps === 'game_max_bytes') {
+    push(`dossier cap: game_max_bytes ${caps.game_max_bytes} — ${label}/ holds more bytes than that; shrink it`);
+  }
+  if (err.caps === 'game_path_max_bytes') {
+    push(`dossier cap: game_path_max_bytes ${caps.game_path_max_bytes} — a path under ${label}/ is over it; shorten it`);
+  }
+  if (err.caps === 'index_html_max_bytes') {
+    push(`dossier cap: index_html_max_bytes ${caps.index_html_max_bytes} — ${label}/index.html is over it; shrink it`);
   }
   return lines.join('\n');
 }
-
-function readdirSyncSafe(d: string): string[] {
-  try { return readdirSync(d); } catch { return []; }
-}
-function lstatSafe(p: string) {
-  try { return lstatSync(p); } catch { return undefined; }
-}
-function statSafe(p: string) {
-  try { return statSync(p); } catch { return undefined; }
-}
-
-import { lstatSync, readdirSync, statSync } from 'node:fs';
-import { closeSync, openSync, readSync } from 'node:fs';
