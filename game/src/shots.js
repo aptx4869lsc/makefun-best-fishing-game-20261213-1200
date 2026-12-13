@@ -10,20 +10,19 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.hook.cast = true;
-    world.hook.x = 700;
-    world.hook.y = 400;
-    world.fish.push({ x: 760, y: 400, kindIdx: 0, state: 1, size: 18 });
+    world.hook.x = 900;
+    world.hook.y = 420;
+    world.hook.sinking = false;
+    const f = world.fish[0];
+    if (f) { f.state = 1; f.x = 900; f.y = 420; }
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.money = 54;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.won = true;
-    world.earnings = 214;
     return;
   }
 }

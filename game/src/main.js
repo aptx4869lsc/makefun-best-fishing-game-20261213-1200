@@ -13,23 +13,41 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput(canvas);
+const input = createInput();
 const world = createWorld(seed);
-const renderer = createRenderer(canvas);
+const render = createRenderer(canvas);
 
-if (shot) {
-  stageShot(world, shot, seed);
-  renderer.draw(world, input);
-} else {
-  world.state = 'title';
-  let last = performance.now();
-  const frame = (now) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
+if (shot) stageShot(world, shot, seed);
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+
+  if (world.state === 'title' && input.pressed('Enter')) startDay(world);
+  if (world.state === 'shop') {
+    if (input.pressed('KeyU')) {
+      if (world.money >= 40 && world.rod === SHOP.rod) { world.rod = SHOP.rod2; world.money -= 40; }
+      else if (world.money >= 120 && world.rod === SHOP.rod2) { world.rod = SHOP.rod3; world.money -= 120; }
+    }
+    if (input.pressed('KeyB')) startDay(world);
+  }
+  if (world.state === 'play') {
     step(world, input, dt);
-    renderer.draw(world, input);
-    endFrame(input);
-    requestAnimationFrame(frame);
-  };
+    if (world.time >= 90) nextDay(world);
+  }
+  if (world.state === 'over' && input.pressed('KeyN')) {
+    const fresh = createWorld(seed);
+    Object.assign(world, fresh);
+    world.state = 'title';
+  }
+
+  render(world, input);
+  const status = document.getElementById('status');
+  status.textContent = `Day ${world.day} · $${world.money} · caught ${world.caught.length}`;
+  endFrame(input);
   requestAnimationFrame(frame);
 }
+
+import { SHOP } from './config.js';
+requestAnimationFrame(frame);
