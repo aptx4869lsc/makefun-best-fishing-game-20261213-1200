@@ -15,18 +15,34 @@ const RESTART = new Set(['KeyN']);
 export function createInput() {
   const down = new Set();
   const pressed = new Set();
-  const onKeyDown = (e) => {
-    if (e.repeat) return;
-    down.add(e.code);
-    pressed.add(e.code);
-    if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  const onKey = (e, isDown) => {
+    const code = e.code;
+    if (isDown) {
+      if (!down.has(code)) pressed.add(code);
+      down.add(code);
+    } else {
+      down.delete(code);
+    }
+    if (CAST.has(code) || REEL.has(code) || START.has(code)) e.preventDefault();
   };
-  const onKeyUp = (e) => down.delete(e.code);
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
+  addEventListener('keydown', (e) => onKey(e, true));
+  addEventListener('keyup', (e) => onKey(e, false));
+  const mouse = { x: 0, y: 0, down: false };
+  addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  addEventListener('mousedown', () => { mouse.down = true; });
+  addEventListener('mouseup', () => { mouse.down = false; });
   return {
-    isDown: (codes) => codes.some((c) => down.has(c)),
-    wasPressed: (codes) => codes.some((c) => pressed.has(c)),
+    mouse,
+    actions() {
+      let a = 0;
+      if (down.has('Space') || down.has('KeyC')) a |= ACTION_CAST;
+      if (down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW')) a |= ACTION_REEL;
+      if (pressed.has('KeyB')) a |= ACTION_SHOP;
+      if (pressed.has('KeyU')) a |= ACTION_UPGRADE;
+      if (pressed.has('Enter')) a |= ACTION_START;
+      if (pressed.has('KeyN')) a |= ACTION_RESTART;
+      return a;
+    },
     endFrame() { pressed.clear(); },
   };
 }
