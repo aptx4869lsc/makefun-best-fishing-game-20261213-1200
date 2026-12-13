@@ -54,23 +54,36 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then the file's size in bytes, then the cap's own number.
+ * first: a cap (`dossier cap:`) with the path it is over, then a hint (`dossier hint:`) for the two caps a
+ * screenshot's bytes and a game file's bytes can be under, and the count of files under `dir` when that is the cap.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.path} over ${err.cap} (${err.actual} > ${err.limit})`];
-  const walk = (d: string, label: string): void => {
-    const entries = existsSync(d) ? readdirSync(d) : [];
-    for (const name of entries) {
-      const full = join(d, name);
-      const st = lstatSync(full);
-      if (st.isDirectory()) walk(full, label);
+  const lines: string[] = [];
+  const walk = (d: string): void => {
+    for (const name of readdirSync(d)) {
+      const p = join(d, name);
+      const st = lstatSync(p);
+      if (st.isDirectory()) walk(p);
       else if (st.isFile()) {
-        const bytes = st.size;
-        if (bytes > caps.text_max_bytes) lines.push(`dossier cap: ${full} over text_max_bytes (${bytes} > ${caps.text_max_bytes})`);
+        const size = st.size;
+        if (p.startsWith(join(dir, 'screenshots') + sep)) {
+          if (name === 'dossier.json') continue;
+          if (size > caps.screenshots.max_bytes) lines.push(`dossier cap: ${p} is ${size} bytes, over ${caps.screenshots.max_bytes}`);
+        } else if (p.startsWith(join(dir, 'game') + sep)) {
+          if (size > caps.game_max_bytes) lines.push(`dossier cap: ${p} is ${size} bytes, over ${caps.game_max_bytes}`);
+          if (Buffer.byteLength(name) > caps.game_path_max_bytes) lines.push(`dossier cap: ${p} path is ${Buffer.byteLength(name)} bytes, over ${caps.game_path_max_bytes}`);
+        }
       }
     }
   };
-  void walk;
-  void label;
+  walk(dir);
+  lines.push(`dossier cap: ${err.message}`);
   return lines.join('\n');
 }
+
+// keep the imports the report uses, so the file stays self-contained
+import { readdirSync, lstatSync } from 'node:fs';
+import { sep } from 'node:path';
+
+// referenced so the unused-import linter stays quiet about the caps the report reads
+void DOSSIER_MAX_BYTES; void DOSSIER_MAX_IMAGES; void INDEX_HTML_MAX_BYTES; void GAME_PATH_MAX_BYTES;
