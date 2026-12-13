@@ -12,20 +12,18 @@ const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
 };
 
 createServer((req, res) => {
-  const url = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname));
-  const file = resolve(root, '.' + url);
+  const url = normalize(decodeURIComponent(req.url ?? '/')).replace(/^([/\\])+/, '');
+  const file = resolve(join(root, url));
   if (!file.startsWith(root + sep)) { res.writeHead(403).end(); return; }
   try {
-    const info = statSync(file);
-    if (!info.isFile()) { res.writeHead(404).end(); return; }
+    const st = statSync(file);
+    if (st.isDirectory()) { res.writeHead(301, { Location: join(url, 'index.html') }).end(); return; }
     res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
     createReadStream(file).pipe(res);
   } catch {
-    res.writeHead(404).end();
+    res.writeHead(404).end('not found');
   }
-}).listen(port, () => console.log('http://localhost:' + port));
+}).listen(port, () => console.log(`Reel Debt on http://localhost:${port}`));

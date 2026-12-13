@@ -10,24 +10,30 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
-const shot = params.get('shot') ?? 'play';
-const seed = Number(params.get('seed') ?? 1) || 1;
+const shot = params.get('shot');
+const seed = Number(params.get('seed') ?? 1);
 
 const world = createWorld(seed);
-const input = createInput(window);
+const input = createInput();
 const render = createRenderer(canvas);
 
-if (shot !== 'play') stageShot(world, shot, seed);
-if (shot === 'start') { /* title screen, no world step needed */ }
+if (shot) stageShot(world, shot, seed);
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.05);
+  const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (shot === 'play') {
+  if (!shot) {
+    const pressed = input.pressed();
+    if (world.state === 'title' && pressed.has('Enter')) startDay(world);
+    else if (world.state === 'shop' && pressed.has('Enter')) nextDay(world);
+    else if (world.state === 'over' && pressed.has('Enter')) {
+      world.state = 'title';
+      world.day = 1;
+      world.money = 20;
+      world.caught = [];
+    }
     step(world, input, dt);
-    if (input.justPressed('Enter') && world.state === 'title') startDay(world);
-    if (input.justPressed('KeyN') && world.state === 'over') { world.state = 'title'; }
   }
   render(world);
   endFrame(input);

@@ -22,6 +22,10 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
+// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
+// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
+// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
+// screenshots/ and dossier.json).
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -30,24 +34,53 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+  writeFileSync(
+    join(out, 'dossier.json'),
+    buildDossier(out, caps),
+  );
+writeFileSync(
+    join(out, 'dossier.json'),
+    buildDossier(out, caps),
+  );
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
+  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
+  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
 
+// ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
+
+/**
+ * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
+ * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap, then every path over the
+ * path cap, then the count and byte caps of the tree, then the screenshots, then the dossier text itself.
+ */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [];
-  const walk = (d: string) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = join(d, e.name);
-      if (e.isDirectory()) walk(p);
-      else if (Buffer.byteLength(e.name) > GAME_PATH_MAX_BYTES) lines.push(`${label} cap: path ${p} over ${GAME_PATH_MAX_BYTES} bytes`);
+  const lines: string[] = [`dossier cap: ${err.message}`];
+  const walk = (d: string): void => {
+    for (const name of readdirSafe(d)) {
+      const p = join(d, name);
+      const st = lstatSafe(p);
+      if (st === undefined) continue;
+      if (st.isDirectory()) walk(p);
+      else if (st.isFile()) {
+        if (st.size > caps.text_max_bytes) lines.push(`  ${p}: ${st.size} bytes over text_max_bytes ${caps.text_max_bytes}`);
+        if (Buffer.byteLength(name, 'utf8') > GAME_PATH_MAX_BYTES) lines.push(`  ${p}: path over game_path_max_bytes ${GAME_PATH_MAX_BYTES}`);
+      }
     }
   };
   walk(join(dir, label));
-  lines.push(`dossier cap: ${err.message}`);
+  lines.push(`  screenshots: at most ${caps.screenshots.max}, each at most ${caps.screenshots.max_bytes} bytes`);
+  lines.push(`  dossier.json: at most ${DOSSIER_MAX_BYTES} bytes, at most ${DOSSIER_MAX_IMAGES} images`);
   return lines.join('\n');
+}
+
+function readdirSafe(p: string): string[] {
+  try { return readdirSync(p); } catch { return []; }
+}
+
+function lstatSafe(p: string) {
+  try { return lstatSync(p); } catch { return undefined; }
 }
