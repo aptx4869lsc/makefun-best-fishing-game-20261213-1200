@@ -13,28 +13,38 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') || 1);
 
-const input = createInput();
+const input = createInput(canvas);
 const world = createWorld(seed);
-const render = createRenderer(canvas);
+const renderer = createRenderer(canvas);
 
-if (shot) stageShot(world, shot, seed);
+if (shot) {
+  stageShot(world, shot, seed);
+  renderer.draw(world, input);
+  return;
+}
 
+let acc = 0;
 let last = performance.now();
+
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  const pressed = input.pressed();
-  if (shot) {
-    render(world);
-  } else {
-    if (world.state === STATE_TITLE && pressed.has(ACTION_START)) startDay(world);
-    if (world.state === STATE_PLAY && pressed.has(ACTION_SHOP)) world.state = STATE_SHOP;
-    if (world.state === STATE_SHOP && pressed.has(ACTION_SHOP)) world.state = STATE_PLAY;
-    if (world.state === STATE_OVER && pressed.has(ACTION_RESTART)) nextDay(world);
-    step(world, input, dt);
-    render(world);
+  acc += dt;
+  let guard = 0;
+  while (acc >= STEP && guard < 8) {
+    const actions = input.actions();
+    step(world, actions, input.held, STEP);
+    acc -= STEP;
+    guard++;
   }
   endFrame(input);
+  renderer.draw(world, input);
   requestAnimationFrame(frame);
 }
+
+canvas.addEventListener('click', () => {
+  if (world.state === STATE_TITLE) startDay(world);
+  else if (world.state === STATE_OVER) { world.state = STATE_TITLE; }
+});
+
 requestAnimationFrame(frame);

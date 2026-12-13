@@ -29,6 +29,7 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
@@ -40,28 +41,29 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
+  const seen = new Set<string>();
   const walk = (d: string, rel: string) => {
-    const entries = existsSync(d) ? readdirSync(d) : [];
-    for (const e of entries) {
-      const p = join(d, e);
-      const r = rel ? rel + '/' + e : e;
-      const st = lstatSync(p);
-      if (st.isDirectory()) walk(p, r);
-      else {
-        const size = st.size;
-        if (size > caps.text_max_bytes) lines.push('dossier cap: ' + r + ' over text_max_bytes ' + caps.text_max_bytes);
-        if (r === 'index.html' && size > INDEX_HTML_MAX_BYTES) lines.push('dossier cap: index.html over ' + INDEX_HTML_MAX_BYTES);
-        if (Buffer.byteLength(r, 'utf8') > GAME_PATH_MAX_BYTES) lines.push('dossier cap: path too long ' + r);
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const relPath = rel ? rel + '/' + entry.name : entry.name;
+      const full = join(d, entry.name);
+      if (entry.isDirectory()) { walk(full, relPath); continue; }
+      const st = lstatSync(full);
+      if (st.size > caps.text_max_bytes) {
+        lines.push('dossier cap: ' + relPath + ' over text_max_bytes ' + caps.text_max_bytes);
+        seen.add(relPath);
+      }
+      if (relPath.startsWith('screenshots/') && st.size > caps.screenshots.max_bytes) {
+        lines.push('dossier cap: ' + relPath + ' over screenshot max_bytes ' + caps.screenshots.max_bytes);
+        seen.add(relPath);
+      }
+      if (Buffer.byteLength(relPath, 'utf8') > caps.game_path_max_bytes) {
+        lines.push('dossier cap: ' + relPath + ' over game_path_max_bytes ' + caps.game_path_max_bytes);
+        seen.add(relPath);
       }
     }
   };
-  walk(dir, label);
-  const imgs = existsSync(join(out, 'screenshots')) ? readdirSync(join(out, 'screenshots')) : [];
-  if (imgs.length > caps.screenshots.max) lines.push('dossier cap: too many screenshots ' + imgs.length);
-  for (const im of imgs) {
-    const size = lstatSync(join(out, 'screenshots', im)).size;
-    if (size > caps.screenshots.max_bytes) lines.push('dossier cap: ' + im + ' over ' + caps.screenshots.max_bytes);
-  }
-  if (err.message) lines.push('dossier error: ' + err.message);
-  return lines.join('\n') || 'dossier refused';
+  walk(join(out, dir), '');
+  const base = String(err.message || 'refused');
+  if (!seen.has(base)) lines.push(base);
+  return lines.join('\n');
 }
