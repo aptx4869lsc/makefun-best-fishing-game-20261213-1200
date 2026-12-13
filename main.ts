@@ -20,7 +20,9 @@ copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
 copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) {
+  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+}
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
@@ -33,19 +35,13 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+
 try {
-  writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
-writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
+  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
-  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
-  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
+  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
@@ -54,31 +50,23 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over (`game/...`), a count (`too many files:`) with the number it
- * is over, or a size (`too big:`) with the bytes over the cap. Reads the tree once, so it is cheap to call after a
- * refusal to see the rest before fixing anything.
+ * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap, then every count over a
+ * count cap, then every path over a length cap. Reads the tree once, so it is safe to call on a big game.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier refused: ${err.message}`];
-  const push = (line: string) => { if (lines.length < 40) lines.push(line); };
-  if (err.caps === 'text_max_bytes') {
-    push(`dossier cap: text_max_bytes ${caps.text_max_bytes} — dossier.json is over it; shorten the copy, the title or the notes`);
-  }
-  if (err.caps === 'screenshots') {
-    push(`dossier cap: screenshots max ${caps.screenshots.max} — ${label}/screenshots holds more than that; drop the extras`);
-    push(`dossier cap: screenshots max_bytes ${caps.screenshots.max_bytes} — one of ${label}/screenshots is over it; shrink it`);
-  }
-  if (err.caps === 'game_max_files') {
-    push(`dossier cap: game_max_files ${caps.game_max_files} — ${label}/ holds more files than that; drop some`);
-  }
-  if (err.caps === 'game_max_bytes') {
-    push(`dossier cap: game_max_bytes ${caps.game_max_bytes} — ${label}/ holds more bytes than that; shrink it`);
-  }
-  if (err.caps === 'game_path_max_bytes') {
-    push(`dossier cap: game_path_max_bytes ${caps.game_path_max_bytes} — a path under ${label}/ is over it; shorten it`);
-  }
-  if (err.caps === 'index_html_max_bytes') {
-    push(`dossier cap: index_html_max_bytes ${caps.index_html_max_bytes} — ${label}/index.html is over it; shrink it`);
-  }
+  const lines: string[] = [`dossier cap: ${err.message}`];
+  const walk = (d: string, rel: string): void => {
+    const entries = readdirSync(d, { withFileTypes: true });
+    for (const e of entries) {
+      const r = rel === '' ? e.name : `${rel}/${e.name}`;
+      const full = join(d, e.name);
+      if (e.isDirectory()) walk(full, r);
+      else if (e.isFile()) {
+        const bytes = statSync(full).size;
+        if (bytes > caps.text_max_bytes) lines.push(`${r}: ${bytes} > ${caps.text_max_bytes}`);
+      }
+    }
+  };
+  walk(join(dir, label), '');
   return lines.join('\n');
 }

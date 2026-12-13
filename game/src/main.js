@@ -11,37 +11,26 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
+const seed = Number(params.get('seed') || 1);
 
-const input = createInput();
-window.addEventListener('keydown', input.keydown);
-window.addEventListener('keyup', input.keyup);
-
+const input = createInput(window);
 const world = createWorld(seed);
-const render = createRenderer(canvas);
+const renderer = createRenderer(canvas);
+renderer.setWorld(world);
 
-if (shot) {
-  stageShot(world, shot, seed);
-  render(world);
-  document.getElementById('status').textContent = `Reel Debt — ${shot} shot`;
-} else {
-  let last = performance.now();
-  function frame(now) {
-    const dt = Math.min((now - last) / 1000, 0.05);
-    last = now;
-    if (world.state === STATE_TITLE) {
-      if (input.pressed.has('Enter')) { world.state = STATE_PLAY; world.time = 0; }
-    } else if (world.state === STATE_PLAY) {
-      if (input.pressed.has('KeyB')) world.state = STATE_SHOP;
-      step(world, input, dt);
-    } else if (world.state === STATE_SHOP) {
-      if (input.pressed.has('KeyB')) world.state = STATE_PLAY;
-    } else if (world.state === STATE_OVER) {
-      if (input.pressed.has('KeyN')) { world.state = STATE_TITLE; }
-    }
-    render(world);
-    endFrame(input);
-    requestAnimationFrame(frame);
+if (shot) stageShot(world, shot, seed);
+else world.state = STATE_TITLE;
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!shot) {
+    step(world, input, dt);
+    if (input.action('KeyB') && world.state === STATE_PLAY) world.state = STATE_SHOP;
   }
+  renderer.draw();
+  endFrame(input);
   requestAnimationFrame(frame);
 }
+requestAnimationFrame(frame);
