@@ -15,31 +15,23 @@ const RESTART = new Set(['KeyN']);
 export function createInput() {
   const down = new Set();
   const pressed = new Set();
-
-  function onKey(e) {
+  const onKey = (e) => {
     const code = e.code;
     if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
-    if (e.repeat) return;
     if (!down.has(code)) pressed.add(code);
     down.add(code);
-  }
-  function onKeyUp(e) { down.delete(e.code); }
-
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onKeyUp);
-
+  };
+  const onUp = (e) => { down.delete(e.code); };
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onUp);
   return {
-    isDown(...codes) { return codes.some((c) => down.has(c)); },
-    isPressed(...codes) { return codes.some((c) => pressed.has(c)); },
+    down: (code) => down.has(code),
+    pressed: (code) => pressed.has(code),
     endFrame() { pressed.clear(); },
-    destroy() {
-      removeEventListener('keydown', onKey);
-      removeEventListener('keyup', onKeyUp);
-    },
   };
 }
 
-export function actionOf(code) {
+export function actionFor(code) {
   if (CAST.has(code)) return ACTION_CAST;
   if (REEL.has(code)) return ACTION_REEL;
   if (SHOP.has(code)) return ACTION_SHOP;
@@ -48,3 +40,5 @@ export function actionOf(code) {
   if (RESTART.has(code)) return ACTION_RESTART;
   return 0;
 }
+
+export { endFrame } from './input-helpers.js';
