@@ -12,20 +12,12 @@ export function stageShot(world, kind) {
     world.hook.active = true;
     world.hook.x = 640;
     world.hook.y = 300;
-    world.fish = [];
-    const f = {
-      kind: { name: 'Bass', color: '#5d8aa8', size: 28 },
-      x: 640, y: 300, vx: 20, state: 2, size: 28, color: '#5d8aa8',
-      value: 9, name: 'Bass', wiggle: 1,
-    };
-    world.fish.push(f);
-    world.hook.fish = f;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.totalCaught = 7;
-    world.money = 84;
+    world.caught = [{ kind: { name: 'Bass', value: 9, color: '#4d6d5e', size: 28 }, size: 28 }];
+    world.total = 9;
     return;
   }
 }

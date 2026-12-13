@@ -12,36 +12,40 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-let down = new Set();
-let pressed = new Set();
-
 export function createInput(target) {
-  function onKey(e) {
+  const down = new Set();
+  const pressed = new Set();
+  const onKey = (e) => {
     if (e.repeat) return;
-    if (e.type === 'keydown') {
-      down.add(e.code);
-      pressed.add(e.code);
-    } else {
-      down.delete(e.code);
-    }
-  }
+    if (CAST.has(e.code) || REEL.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
+    if (!down.has(e.code)) pressed.add(e.code);
+    down.add(e.code);
+  };
+  const onKeyUp = (e) => { down.delete(e.code); };
+  const onBlur = () => { down.clear(); };
   target.addEventListener('keydown', onKey);
-  target.addEventListener('keyup', onKey);
+  target.addEventListener('keyup', onKeyUp);
+  target.addEventListener('blur', onBlur);
   return {
-    take() {
-      const p = pressed;
-      pressed = new Set();
-      return { down, pressed: p };
+    down: (action) => {
+      if (action === ACTION_CAST) return CAST;
+      if (action === ACTION_REEL) return REEL;
+      if (action === ACTION_SHOP) return SHOP;
+      if (action === ACTION_UPGRADE) return UPGRADE;
+      if (action === ACTION_START) return START;
+      if (action === ACTION_RESTART) return RESTART;
+      return new Set();
+    },
+    pressed: (action) => {
+      const set = this.down(action);
+      for (const code of [...pressed]) if (set.has(code)) return true;
+      return false;
+    },
+    endFrame: () => { pressed.clear(); },
+    dispose: () => {
+      target.removeEventListener('keydown', onKey);
+      target.removeEventListener('keyup', onKeyUp);
+      target.removeEventListener('blur', onBlur);
     },
   };
-}
-
-export function actionFor(code) {
-  if (CAST.has(code)) return ACTION_CAST;
-  if (REEL.has(code)) return ACTION_REEL;
-  if (SHOP.has(code)) return ACTION_SHOP;
-  if (UPGRADE.has(code)) return ACTION_UPGRADE;
-  if (START.has(code)) return ACTION_START;
-  if (RESTART.has(code)) return ACTION_RESTART;
-  return 0;
 }
