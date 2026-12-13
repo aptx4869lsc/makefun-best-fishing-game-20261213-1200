@@ -13,32 +13,35 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput() {
+  const down = new Set();
   const pressed = new Set();
-  const held = new Set();
   const onKeyDown = (e) => {
     if (e.repeat) return;
+    down.add(e.code);
     pressed.add(e.code);
-    held.add(e.code);
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
   };
-  const onKeyUp = (e) => { held.delete(e.code); };
-  const onBlur = () => { held.clear(); };
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
+  const onKeyUp = (e) => down.delete(e.code);
+  addEventListener('keydown', onKeyDown);
+  addEventListener('keyup', onKeyUp);
   return {
-    down(code) { return held.has(code); },
-    pressed(code) { return pressed.has(code); },
+    isDown: (code) => down.has(code),
+    isPressed: (code) => pressed.has(code),
+    actions() {
+      let a = 0;
+      if (CAST.has(...[...pressed])) a |= ACTION_CAST;
+      for (const c of pressed) if (CAST.has(c)) a |= ACTION_CAST;
+      for (const c of pressed) if (REEL.has(c)) a |= ACTION_REEL;
+      for (const c of pressed) if (SHOP.has(c)) a |= ACTION_SHOP;
+      for (const c of pressed) if (UPGRADE.has(c)) a |= ACTION_UPGRADE;
+      for (const c of pressed) if (START.has(c)) a |= ACTION_START;
+      for (const c of pressed) if (RESTART.has(c)) a |= ACTION_RESTART;
+      return a;
+    },
     endFrame() { pressed.clear(); },
   };
 }
 
-export function actionFor(code) {
-  if (CAST.has(code)) return ACTION_CAST;
-  if (REEL.has(code)) return ACTION_REEL;
-  if (SHOP.has(code)) return ACTION_SHOP;
-  if (UPGRADE.has(code)) return ACTION_UPGRADE;
-  if (START.has(code)) return ACTION_START;
-  if (RESTART.has(code)) return ACTION_RESTART;
-  return 0;
+export function endFrame(input) {
+  input.endFrame();
 }

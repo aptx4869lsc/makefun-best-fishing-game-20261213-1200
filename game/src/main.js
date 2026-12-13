@@ -15,24 +15,41 @@ const seed = Number(params.get('seed') ?? 1);
 
 const input = createInput();
 const world = createWorld(seed);
-const render = createRenderer(canvas);
+const renderer = createRenderer(canvas);
 
-if (shot) stageShot(world, shot, seed);
+if (shot) {
+  stageShot(world, shot, seed);
+  renderer.draw(world);
+  document.getElementById('status').textContent = renderer.statusText(world);
+  return;
+}
 
+let acc = 0;
 let last = performance.now();
+
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (world.state === STATE_PLAY) step(world, input, dt);
-  if (input.pressed('Space') || input.pressed('KeyC')) {
-    if (world.state === STATE_TITLE) startDay(world);
-    else if (world.state === STATE_PLAY && !world.cast) { world.cast = true; world.hook.x = ROD.tipX; world.hook.y = ROD.tipY + 40; }
+  acc += dt;
+  while (acc >= STEP) {
+    const actions = input.actions();
+    if (world.state === STATE_TITLE && (actions & ACTION_START)) startDay(world);
+    if (world.state === STATE_OVER && (actions & ACTION_RESTART)) { world.state = STATE_TITLE; }
+    if (world.state === STATE_PLAY) {
+      if (actions & ACTION_CAST) world.cast = true;
+      if (actions & ACTION_REEL) world.reeling = true;
+      if (actions & ACTION_SHOP) world.state = STATE_SHOP;
+    } else if (world.state === STATE_SHOP) {
+      if (actions & ACTION_SHOP) world.state = STATE_PLAY;
+      if (actions & ACTION_UPGRADE) buy(world);
+    }
+    step(world, STEP);
+    endFrame(input);
+    acc -= STEP;
   }
-  if (input.pressed('KeyB') && world.state === STATE_PLAY) world.state = STATE_SHOP;
-  if (input.pressed('KeyU') && world.state === STATE_SHOP) world.state = STATE_PLAY;
-  if (input.pressed('Enter') && world.state === STATE_OVER) nextDay(world);
-  render(world);
-  endFrame(input);
+  renderer.draw(world);
+  document.getElementById('status').textContent = renderer.statusText(world);
   requestAnimationFrame(frame);
 }
+
 requestAnimationFrame(frame);

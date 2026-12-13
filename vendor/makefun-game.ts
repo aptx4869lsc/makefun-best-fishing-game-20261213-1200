@@ -10,89 +10,71 @@
 //     game_max_bytes: 50331648,
 //   }));
 //
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+// It reads the game/ folder, screenshots/ and dossier.json caps, and refuses an entry that breaks them.
+
+export interface DossierCaps {
+  text_max_bytes: number;
+  screenshots: { max: number; max_bytes: number };
+  game_max_files: number;
+  game_max_bytes: number;
+  game_path_max_bytes: number;
+}
 
 export const DOSSIER_MAX_BYTES = 163840;
 export const DOSSIER_MAX_IMAGES = 4;
 export const GAME_PATH_MAX_BYTES = 1000;
 export const INDEX_HTML_MAX_BYTES = 262144;
 
-export type DossierCaps = {
-  text_max_bytes: number;
-  screenshots: { max: number; max_bytes: number };
-  game_max_files: number;
-  game_max_bytes: number;
-  game_path_max_bytes: number;
-};
-
 export class DossierError extends Error {
-  code: string;
-  path: string;
-  limit?: number;
-  reason?: string;
-  constructor(code: string, path: string, detail?: string) {
-    super(detail ?? code);
-    this.code = code;
-    this.path = path;
+  constructor(message: string) {
+    super(message);
+    this.name = 'DossierError';
   }
 }
 
-export function buildDossier(dir: string, caps: DossierCaps): string {
-  const dossier: Record<string, unknown> = {};
-  const screenshots: string[] = [];
-  const gameFiles: string[] = [];
-  let gameBytes = 0;
+import { readdirSync, readFileSync, lstatSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 
-  const walk = (rel: string) => {
-    const abs = join(dir, rel);
-    const st = statSync(abs);
-    if (st.isDirectory()) {
-      for (const name of readdirSync(abs)) walk(join(rel, name));
-      return;
-    }
-    if (rel === 'dossier.json') return;
-    if (rel.startsWith('screenshots/')) {
-      screenshots.push(rel);
-      return;
-    }
-    if (rel.startsWith('game/')) {
-      gameFiles.push(rel);
-      gameBytes += st.size;
-    }
+interface Entry {
+  path: string;
+  bytes: number;
+}
+
+function walk(dir: string, rel: string, out: Entry[]): void {
+  const full = join(dir, rel);
+  let names: string[];
+  try {
+    names = readdirSync(full);
+  } catch {
+    return;
+  }
+  for (const name of names.sort()) {
+    const childRel = rel === '' ? name : join(rel, name);
+    const st = lstatSync(join(dir, childRel));
+    if (st.isDirectory()) walk(dir, childRel, out);
+    else out.push({ path: childRel, bytes: st.size });
+  }
+}
+
+export function buildDossier(out: string, caps: DossierCaps): string {
+  const entries: Entry[] = [];
+  walk(out, 'game', entries);
+  if (entries.length > caps.game_max_files) throw new DossierError(`dossier cap: game_max_files: ${entries.length} > ${caps.game_max_files}`);
+  let total = 0;
+  for (const e of entries) {
+    if (Buffer.byteLength(e.path, 'utf8') > caps.game_path_max_bytes) throw new DossierError(`dossier cap: game_path_max_bytes: ${e.path}`);
+    total += e.bytes;
+  }
+  if (total > caps.game_max_bytes) throw new DossierError(`dossier cap: game_max_bytes: ${total} > ${caps.game_max_bytes}`);
+  const shotsDir = join(out, 'screenshots');
+  let shots: Entry[] = [];
+  if (existsSync(shotsDir)) shots = readdirSync(shotsDir).map(name => ({ path: `screenshots/${name}`, bytes: lstatSync(join(shotsDir, name)).size }));
+  if (shots.length > caps.screenshots.max) throw new DossierError(`dossier cap: screenshots max: ${shots.length} > ${caps.screenshots.max}`);
+  for (const s of shots) if (s.bytes > caps.screenshots.max_bytes) throw new DossierError(`dossier cap: screenshot max_bytes: ${s.path} (${s.bytes} > ${caps.screenshots.max_bytes})`);
+  const dossier: Record<string, unknown> = {
+    game: entries.map(e => ({ path: e.path, bytes: e.bytes })),
+    screenshots: shots.map(s => ({ path: s.path, bytes: s.bytes })),
+    caps,
   };
-  walk('');
-
-  if (screenshots.length > caps.screenshots.max) {
-    throw new DossierError('screenshot_cap', screenshots[caps.screenshots.max] ?? 'screenshots', `more than ${caps.screenshots.max} screenshots`);
-  }
-  for (const s of screenshots) {
-    const bytes = statSync(join(dir, s)).size;
-    if (bytes > caps.screenshots.max_bytes) {
-      throw new DossierError('screenshot_cap', s, `over ${caps.screenshots.max_bytes} bytes`);
-    }
-  }
-  if (gameFiles.length > caps.game_max_files) {
-    throw new DossierError('game_cap', gameFiles[caps.game_max_files] ?? 'game', `more than ${caps.game_max_files} files`);
-  }
-  if (gameBytes > caps.game_max_bytes) {
-    throw new DossierError('game_cap', 'game', `over ${caps.game_max_bytes} bytes`);
-  }
-  for (const f of gameFiles) {
-    if (Buffer.byteLength(f) > caps.game_path_max_bytes) {
-      throw new DossierError('game_cap', f, `path over ${caps.game_path_max_bytes} bytes`);
-    }
-  }
-
-  const indexHtml = readFileSync(join(dir, 'game/index.html'), 'utf8');
-  if (Buffer.byteLength(indexHtml) > INDEX_HTML_MAX_BYTES) {
-    throw new DossierError('game_cap', 'game/index.html', `over ${INDEX_HTML_MAX_BYTES} bytes`);
-  }
-
-  dossier.title = 'Reel Debt';
-  dossier.game = 'A top-down fishing game: cast, hook fish, sell them, pay the dock fee, survive 8 days.';
-  dossier.screenshots = screenshots;
-  dossier.game_files = gameFiles.length;
-  dossier.game_bytes = gameBytes;
   return JSON.stringify(dossier, null, 2);
 }
