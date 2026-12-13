@@ -18,15 +18,17 @@ const types: Record<string, string> = {
 };
 
 createServer((req, res) => {
-  const url = decodeURIComponent(req.url ?? '/');
-  const path = normalize(join(root, url));
-  if (!path.startsWith(root + sep)) { res.writeHead(403).end(); return; }
-  try {
-    const st = statSync(path);
-    if (st.isDirectory()) { res.writeHead(302, { Location: join(url, 'index.html') }).end(); return; }
-    res.writeHead(200, { 'Content-Type': types[extname(path)] ?? 'application/octet-stream' });
-    createReadStream(path).pipe(res);
-  } catch {
-    res.writeHead(404).end('not found');
+  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
+  let path = normalize(decodeURIComponent(url.pathname));
+  if (path === '/') path = '/index.html';
+  const abs = resolve(join(root, path));
+  if (!abs.startsWith(root + sep)) {
+    res.writeHead(403).end('forbidden');
+    return;
   }
-}).listen(port, () => console.log(`serving ${root} at http://localhost:${port}`));
+  statSync(abs);
+  res.writeHead(200, { 'content-type': types[extname(abs)] ?? 'application/octet-stream' });
+  createReadStream(abs).pipe(res);
+}).listen(port, () => {
+  console.log(`Reel Debt served at http://localhost:${port}`);
+});

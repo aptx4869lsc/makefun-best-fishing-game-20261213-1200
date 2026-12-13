@@ -12,21 +12,29 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput() {
-  const down = new Set();
+export function createInput(canvas) {
+  const held = new Set();
   const pressed = new Set();
-  const onKey = (e) => {
+  const onKeyDown = (e) => {
     if (e.repeat) return;
-    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
-    if (!down.has(e.code)) pressed.add(e.code);
-    down.add(e.code);
+    held.add(e.code);
+    pressed.add(e.code);
+    if (CAST.has(e.code) || REEL.has(e.code) || START.has(e.code)) e.preventDefault();
   };
-  const onKeyUp = (e) => { down.delete(e.code); };
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onKeyUp);
+  const onKeyUp = (e) => held.delete(e.code);
+  const onBlur = () => held.clear();
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+
   return {
-    isDown: (code) => down.has(code),
-    isPressed: (code) => pressed.has(code),
-    endFrame: () => pressed.clear(),
+    held() { return held; },
+    pressed() { return pressed; },
+    endFrame() { pressed.clear(); },
+    dispose() {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    },
   };
 }

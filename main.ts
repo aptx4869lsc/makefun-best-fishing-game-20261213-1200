@@ -54,38 +54,41 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, or a missing file (`missing:`).
+ * first: a cap (`dossier cap:`) with the path it is over, then the file's size in bytes.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const push = (text: string) => { lines.push(text); };
-  const walk = (rel: string, full: string) => {
-    const st = lstatSync(full);
+  const push = (cap: string, path: string, bytes: number) =>
+    lines.push(`${cap}: ${path} (${bytes} bytes)`);
+  const walk = (rel: string, abs: string) => {
+    const st = statSyncOrThrow(abs);
     if (st.isDirectory()) {
-      for (const name of readdirSync(full).sort()) walk(rel ? `${rel}/${name}` : name, join(full, name));
+      for (const name of readdirSyncOrThrow(abs)) walk(rel ? `${rel}/${name}` : name, join(abs, name));
       return;
     }
-    if (rel === 'dossier.json') return;
     const bytes = st.size;
-    if (bytes > caps.text_max_bytes) push(`dossier cap: text_max_bytes ${rel} is ${bytes} bytes over ${caps.text_max_bytes}`);
-    if (rel.startsWith('screenshots/')) {
-      if (bytes > caps.screenshots.max_bytes) push(`dossier cap: screenshot max_bytes ${rel} is ${bytes} bytes over ${caps.screenshots.max_bytes}`);
-      return;
-    }
-    if (rel.startsWith('game/')) {
-      if (bytes > GAME_PATH_MAX_BYTES) push(`dossier cap: game path max bytes ${rel} is ${bytes} bytes over ${GAME_PATH_MAX_BYTES}`);
-    }
+    if (bytes > caps.text_max_bytes) push('dossier cap: text_max_bytes', `${rel}`, bytes);
+    if (rel.startsWith('screenshots/') && bytes > caps.screenshots.max_bytes)
+      push('dossier cap: screenshots.max_bytes', `${rel}`, bytes);
+    if (rel.startsWith('game/') && bytes > GAME_PATH_MAX_BYTES) push('dossier cap: game_path_max_bytes', `${rel}`, bytes);
+    if (rel === 'game/index.html' && bytes > INDEX_HTML_MAX_BYTES) push('dossier cap: index_html_max_bytes', `${rel}`, bytes);
   };
   walk(label, join(dir, label));
-  if (err.code === 'missing') push(`missing: ${err.path}`);
-  else if (err.code === 'too_many_screenshots') push(`dossier cap: screenshots max ${err.found} over ${caps.screenshots.max}`);
-  else if (err.code === 'screenshot_too_big') push(`dossier cap: screenshot max_bytes ${err.path} is ${err.bytes} bytes over ${caps.screenshots.max_bytes}`);
-  else if (err.code === 'game_too_many_files') push(`dossier cap: game max files ${err.found} over ${caps.game_max_files}`);
-  else if (err.code === 'game_too_big') push(`dossier cap: game max bytes ${err.bytes} over ${caps.game_max_bytes}`);
-  else if (err.code === 'game_path_too_long') push(`dossier cap: game path max bytes ${err.path} is ${err.bytes} bytes over ${GAME_PATH_MAX_BYTES}`);
-  else if (err.code === 'index_too_big') push(`dossier cap: index.html max bytes ${err.bytes} over ${INDEX_HTML_MAX_BYTES}`);
-  else if (err.code === 'dossier_too_big') push(`dossier cap: dossier.json is ${err.bytes} bytes over ${DOSSIER_MAX_BYTES}`);
-  else if (err.code === 'too_many_images') push(`dossier cap: dossier images ${err.found} over ${DOSSIER_MAX_IMAGES}`);
-  else push(`dossier cap: ${err.code} ${err.path ?? ''}`);
-  return lines.join('\n');
+  if (err.code === 'too_many_screenshots')
+    lines.push(`dossier cap: screenshots.max: ${err.path} (${err.count} screenshots, max ${caps.screenshots.max})`);
+  if (err.code === 'too_many_game_files') lines.push(`dossier cap: game_max_files: game/ (${err.count} files, max ${caps.game_max_files})`);
+  if (err.code === 'game_too_big') lines.push(`dossier cap: game_max_bytes: game/ (${err.bytes} bytes, max ${caps.game_max_bytes})`);
+  if (err.code === 'dossier_too_big') lines.push(`dossier cap: dossier_max_bytes: dossier.json (${err.bytes} bytes, max ${DOSSIER_MAX_BYTES})`);
+  if (err.code === 'too_many_images') lines.push(`dossier cap: dossier_max_images: dossier.json (${err.count} images, max ${DOSSIER_MAX_IMAGES})`);
+  return `dossier refusals for ${dir}:\n${lines.join('\n')}\n${err.message}`;
+}
+
+function statSyncOrThrow(p: string) {
+  const { statSync } = require('node:fs') as typeof import('node:fs');
+  return statSync(p);
+}
+
+function readdirSyncOrThrow(p: string) {
+  const { readdirSync } = require('node:fs') as typeof import('node:fs');
+  return readdirSync(p);
 }
