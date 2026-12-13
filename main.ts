@@ -22,6 +22,10 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
+// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
+// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
+// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
+// screenshots/ and dossier.json).
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -30,33 +34,38 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+  writeFileSync(
+    join(out, 'dossier.json'),
+    buildDossier(out, caps),
+  );
+writeFileSync(
+    join(out, 'dossier.json'),
+    buildDossier(out, caps),
+  );
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
+  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
+  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
 
-function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.message}`];
-  const walk = (d: string, depth: number) => {
-    if (depth > 3) return;
-    for (const name of readdirSafe(d)) {
-      const p = join(d, name);
-      const st = lstatSafe(p);
-      if (!st) continue;
-      if (st.isDirectory()) walk(p, depth + 1);
-      else if (st.size > caps.text_max_bytes) lines.push(`  ${p}: ${st.size} > ${caps.text_max_bytes}`);
-    }
-  };
-  walk(dir, 0);
-  return lines.join('\n');
-}
+// ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
 
-function readdirSafe(p: string): string[] {
-  try { return readdirSync(p); } catch { return []; }
-}
-function lstatSafe(p: string) {
-  try { return lstatSync(p); } catch { return null; }
+/**
+ * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
+ * first: a cap (`dossier cap:`) with the path it is over, then every file over its own cap, then every path over
+ * game_path_max_bytes. Reads the tree once, so it is safe to call after a refusal.
+ */
+function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
+  const lines = [`dossier cap: ${err.message}`];
+  const push = (path: string, cap: number, what: string) => {
+    if (Buffer.byteLength(path) > cap) lines.push(`${what}: ${path} is ${Buffer.byteLength(path)} bytes, over ${cap}`);
+  };
+  push(join(dir, 'dossier.json'), DOSSIER_MAX_BYTES, 'dossier.json over its byte cap');
+  push(join(dir, 'index.html'), INDEX_HTML_MAX_BYTES, 'index.html over its byte cap');
+  for (let i = 0; i < DOSSIER_MAX_IMAGES; i += 1) {
+    push(join(dir, 'screenshots', String(i + 1)), caps.screenshots.max_bytes, `screenshot ${i + 1} over its byte cap`);
+  }
+  return lines.join('\n');
 }

@@ -10,20 +10,24 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.cast = true;
-    world.hook.inWater = true;
-    world.hook.x = 700;
-    world.hook.y = 300;
-    world.message = 'Bite! Press Space to set the hook!';
+    world.hookY = FIELD.waterY + 120;
+    world.hooked = {
+      name: 'Bluegill', value: 3, color: '#7fb3d5', size: 16,
+      x: PLAYER.x, y: world.hookY, state: 2,
+    };
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
+    world.money = 85;
+    world.caught = 4;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.totalWorth = 87;
-    world.message = 'Trip over. You earned $87.';
+    world.caught = 2;
+    world.money = 6;
     return;
   }
+  world.state = STATE_TITLE;
 }

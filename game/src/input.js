@@ -10,41 +10,32 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyN']);
 
 export function createInput() {
-  const down = new Set();
-  const pressed = new Set();
-  const onKeyDown = (e) => {
-    if (!down.has(e.code)) pressed.add(e.code);
-    down.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
-  };
-  const onKeyUp = (e) => down.delete(e.code);
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
-  return {
-    actions() {
-      let a = 0;
-      for (const code of pressed) {
-        if (CAST.has(code)) a |= ACTION_CAST;
-        if (REEL.has(code)) a |= ACTION_REEL;
-        if (SHOP.has(code)) a |= ACTION_SHOP;
-        if (UPGRADE.has(code)) a |= ACTION_UPGRADE;
-        if (START.has(code)) a |= ACTION_START;
-        if (RESTART.has(code)) a |= ACTION_RESTART;
-      }
-      pressed.clear();
-      return a;
-    },
-    held() {
-      let a = 0;
-      if (down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW')) a |= ACTION_REEL;
-      return a;
-    },
-    dispose() {
-      removeEventListener('keydown', onKeyDown);
-      removeEventListener('keyup', onKeyUp);
-    },
-  };
+  const held = Object.create(null);
+  const pressed = Object.create(null);
+  const state = { held, pressed, actions: 0 };
+
+  function onKeyDown(event) {
+    if (event.repeat) return;
+    held[event.code] = true;
+    if (CAST.has(event.code)) state.actions |= ACTION_CAST;
+    if (REEL.has(event.code)) state.actions |= ACTION_REEL;
+    if (SHOP.has(event.code)) state.actions |= ACTION_SHOP;
+    if (UPGRADE.has(event.code)) state.actions |= ACTION_UPGRADE;
+    if (START.has(event.code)) state.actions |= ACTION_START;
+    if (event.code === 'KeyQ') state.actions |= ACTION_RESTART;
+  }
+
+  function onKeyUp(event) {
+    held[event.code] = false;
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  return state;
+}
+
+export function endFrame(state) {
+  state.actions = 0;
 }
