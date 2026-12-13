@@ -10,39 +10,30 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyN']);
 
 export function createInput() {
-  const down = new Set();
+  const keys = new Set();
   const pressed = new Set();
-  const onKey = (e, isDown) => {
-    const code = e.code;
-    if (isDown) {
-      if (!down.has(code)) pressed.add(code);
-      down.add(code);
-    } else {
-      down.delete(code);
-    }
-    if (CAST.has(code) || REEL.has(code) || START.has(code)) e.preventDefault();
-  };
-  addEventListener('keydown', (e) => onKey(e, true));
-  addEventListener('keyup', (e) => onKey(e, false));
-  const mouse = { x: 0, y: 0, down: false };
-  addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
-  addEventListener('mousedown', () => { mouse.down = true; });
-  addEventListener('mouseup', () => { mouse.down = false; });
+  const state = { actions: 0 };
+
+  function onKeyDown(e) {
+    if (e.repeat) return;
+    keys.add(e.code);
+    pressed.add(e.code);
+    if (CAST.has(e.code)) state.actions |= ACTION_CAST;
+    if (REEL.has(e.code)) state.actions |= ACTION_REEL;
+    if (SHOP.has(e.code)) state.actions |= ACTION_SHOP;
+    if (UPGRADE.has(e.code)) state.actions |= ACTION_UPGRADE;
+    if (START.has(e.code)) state.actions |= ACTION_START | ACTION_RESTART;
+  }
+  function onKeyUp(e) { keys.delete(e.code); }
+
+  addEventListener('keydown', onKeyDown);
+  addEventListener('keyup', onKeyUp);
+
   return {
-    mouse,
-    actions() {
-      let a = 0;
-      if (down.has('Space') || down.has('KeyC')) a |= ACTION_CAST;
-      if (down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW')) a |= ACTION_REEL;
-      if (pressed.has('KeyB')) a |= ACTION_SHOP;
-      if (pressed.has('KeyU')) a |= ACTION_UPGRADE;
-      if (pressed.has('Enter')) a |= ACTION_START;
-      if (pressed.has('KeyN')) a |= ACTION_RESTART;
-      return a;
-    },
-    endFrame() { pressed.clear(); },
+    state,
+    isDown(code) { return keys.has(code); },
+    endFrame() { pressed.clear(); state.actions = 0; },
   };
 }

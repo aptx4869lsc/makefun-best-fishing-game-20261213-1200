@@ -9,31 +9,22 @@ export function stageShot(world, kind, seed) {
   if (kind === 'play') {
     world.state = STATE_PLAY;
     world.time = 12;
-    world.cast = true;
-    world.hook.x = 700;
-    world.hook.y = 300;
-    world.fish = [
-      { x: 600, y: 260, size: 20, color: '#7fb3d5', state: 0, vx: 20, vy: 0 },
-      { x: 820, y: 380, size: 28, color: '#5aa17a', state: 0, vx: -15, vy: 0 },
-      { x: 760, y: 500, size: 16, color: '#d5a05a', state: 0, vx: 10, vy: 0 },
-    ];
+    world.hook.cast = true;
+    world.hook.depth = 200;
+    world.hook.y = ROD.tipY + world.hook.depth;
+    world.hook.x = ROD.tipX + 40;
+    const f = world.fish[0];
+    if (f) { f.x = world.hook.x + 20; f.y = world.hook.y; }
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.shopItems = [
-      { name: 'Tackle Rod', price: 40, desc: 'pull x1.35' },
-      { name: 'Copper Rod', price: 120, desc: 'pull x1.8' },
-      { name: 'Minnows x5', price: 15, desc: 'more bites' },
-      { name: 'Crickets x5', price: 35, desc: 'best bait' },
-    ];
+    world.dayLog = [{ name: 'Bass', value: 9 }, { name: 'Perch', value: 5 }];
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.won = true;
-    world.dayEarned = 87;
-    world.caught = 23;
+    world.day = 9;
     return;
   }
 }
