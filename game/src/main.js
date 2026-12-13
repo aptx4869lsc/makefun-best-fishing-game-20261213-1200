@@ -10,29 +10,39 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
-const seed = Number(params.get('seed') || 1);
 const shot = params.get('shot');
+const seed = Number(params.get('seed') ?? 1);
 
 const world = createWorld(seed);
+if (shot) stageShot(world, shot);
+
 const input = createInput(window);
 const render = createRenderer(canvas);
 
-if (shot) stageShot(world, shot);
-
 let last = performance.now();
+let acc = 0;
+
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (world.state === STATE_PLAY) step(world, input, dt);
-  if (input.start && world.state === STATE_TITLE) { world.state = STATE_PLAY; input.start = false; }
-  if (input.restart && world.state === STATE_OVER) { startDay(world); input.restart = false; }
-  if (input.shop && world.state === STATE_PLAY) { world.state = STATE_SHOP; input.shop = false; }
-  if (input.upgrade && world.state === STATE_SHOP) {
-    const items = [world.rod === undefined ? null : null];
-    buy(world, { name: 'Tackle Rod', price: 40, pullMul: 1.35 });
-    input.upgrade = false;
+  acc += dt;
+  while (acc >= STEP) {
+    let actions = 0;
+    if (input.take(ACTION_START)) actions |= ACTION_START;
+    if (input.take(ACTION_RESTART)) actions |= ACTION_RESTART;
+    if (input.take(ACTION_CAST)) actions |= ACTION_CAST;
+    if (input.take(ACTION_REEL)) actions |= ACTION_REEL;
+    if (input.take(ACTION_SHOP)) actions |= ACTION_SHOP;
+    if (input.take(ACTION_UPGRADE)) actions |= ACTION_UPGRADE;
+    if (input.isDown(ACTION_REEL)) actions |= ACTION_REEL;
+    if (input.isDown(ACTION_CAST)) actions |= ACTION_CAST;
+    step(world, STEP, actions);
+    acc -= STEP;
   }
-  render(world, world.hook);
+  render(world);
+  const status = document.getElementById('status');
+  status.textContent = 'Reel Debt — day ' + world.day + ', money $' + world.money + ', day worth $' + dayWorth(world);
   requestAnimationFrame(frame);
 }
+
 requestAnimationFrame(frame);

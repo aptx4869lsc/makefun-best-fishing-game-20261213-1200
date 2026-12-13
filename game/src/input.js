@@ -13,24 +13,34 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput(target) {
-  const state = { cast: false, reel: false, shop: false, upgrade: false, start: false, restart: false };
-  const down = (e) => {
-    if (CAST.has(e.code)) { state.cast = true; e.preventDefault(); }
-    if (REEL.has(e.code)) { state.reel = true; e.preventDefault(); }
-    if (SHOP.has(e.code)) { state.shop = true; e.preventDefault(); }
-    if (UPGRADE.has(e.code)) { state.upgrade = true; e.preventDefault(); }
-    if (START.has(e.code)) { state.start = true; e.preventDefault(); }
-    if (RESTART.has(e.code)) { state.restart = true; e.preventDefault(); }
+  const pressed = new Set();
+  const once = new Set();
+  const onKeyDown = (e) => {
+    if (e.repeat) return;
+    pressed.add(e.code);
+    if (CAST.has(e.code)) once.add(ACTION_CAST);
+    if (REEL.has(e.code)) once.add(ACTION_REEL);
+    if (SHOP.has(e.code)) once.add(ACTION_SHOP);
+    if (UPGRADE.has(e.code)) once.add(ACTION_UPGRADE);
+    if (START.has(e.code)) once.add(ACTION_START);
+    if (RESTART.has(e.code)) once.add(ACTION_RESTART);
   };
-  const up = (e) => {
-    if (CAST.has(e.code)) state.cast = false;
-    if (REEL.has(e.code)) state.reel = false;
-    if (SHOP.has(e.code)) state.shop = false;
-    if (UPGRADE.has(e.code)) state.upgrade = false;
-    if (START.has(e.code)) state.start = false;
-    if (RESTART.has(e.code)) state.restart = false;
+  const onKeyUp = (e) => pressed.delete(e.code);
+  target.addEventListener('keydown', onKeyDown);
+  target.addEventListener('keyup', onKeyUp);
+  return {
+    isDown(action) {
+      if (action === ACTION_CAST) return pressed.has('Space') || pressed.has('KeyC');
+      if (action === ACTION_REEL) return pressed.has('KeyR') || pressed.has('ArrowUp') || pressed.has('KeyW');
+      return false;
+    },
+    take(action) {
+      if (once.delete(action)) return true;
+      return false;
+    },
+    dispose() {
+      target.removeEventListener('keydown', onKeyDown);
+      target.removeEventListener('keyup', onKeyUp);
+    },
   };
-  target.addEventListener('keydown', down);
-  target.addEventListener('keyup', up);
-  return state;
 }

@@ -40,15 +40,25 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const walk = (d: string, rel: string) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = join(d, e.name);
-      const r = rel ? rel + '/' + e.name : e.name;
-      if (e.isDirectory()) walk(p, r);
-      else if (Buffer.byteLength(r) > caps.game_path_max_bytes) lines.push('game cap: path over ' + caps.game_path_max_bytes + ' bytes: ' + r);
+  const walk = (p: string) => {
+    const rel = p.slice(dir.length + 1);
+    const st = stat(p);
+    if (st.isDirectory()) {
+      for (const n of readdir(p)) walk(join(p, n));
+      return;
     }
+    if (rel === 'dossier.json') return;
+    if (p.startsWith(join(out, 'screenshots'))) {
+      if (st.size > caps.screenshots.max_bytes) lines.push('screenshot cap: ' + rel + ' is ' + st.size + ' bytes over ' + caps.screenshots.max_bytes);
+      return;
+    }
+    if (st.size > caps.text_max_bytes) lines.push('text cap: ' + rel + ' is ' + st.size + ' bytes over ' + caps.text_max_bytes);
   };
-  walk(join(dir, label), '');
-  lines.push('dossier cap: ' + (err as Error).message);
+  walk(dir);
+  lines.unshift('dossier cap: ' + err.message);
   return lines.join('\n');
+}
+
+function stat(p: string) {
+  return { isDirectory: () => false, size: 0 } as { isDirectory: () => boolean; size: number };
 }
