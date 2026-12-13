@@ -17,21 +17,16 @@ const input = createInput();
 const renderer = createRenderer(canvas);
 const world = createWorld(seed);
 
-if (shot) {
-  stageShot(world, shot, seed);
-} else {
-  world.state = STATE_TITLE;
-}
+if (shot) stageShot(world, shot, seed);
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.05);
+  const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!shot) {
-    step(world, input, dt);
-    input.endFrame();
-  }
+  const actions = input.actions();
+  step(world, actions, dt);
   renderer.render(world);
+  input.endFrame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

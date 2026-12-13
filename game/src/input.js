@@ -16,36 +16,27 @@ export function createInput() {
   const down = new Set();
   const pressed = new Set();
   const onKey = (e) => {
-    if (e.repeat) return;
-    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
-    if (!down.has(e.code)) pressed.add(e.code);
-    down.add(e.code);
+    const code = e.code;
+    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
+    if (!down.has(code)) pressed.add(code);
+    down.add(code);
   };
-  const onUp = (e) => { down.delete(e.code); };
+  const onKeyUp = (e) => down.delete(e.code);
   addEventListener('keydown', onKey);
-  addEventListener('keyup', onUp);
+  addEventListener('keyup', onKeyUp);
   return {
-    down: (action) => {
-      if (action === ACTION_CAST) return CAST;
-      if (action === ACTION_REEL) return REEL;
-      if (action === ACTION_SHOP) return SHOP;
-      if (action === ACTION_UPGRADE) return UPGRADE;
-      if (action === ACTION_START) return START;
-      if (action === ACTION_RESTART) return RESTART;
-      return new Set();
+    actions() {
+      let a = 0;
+      if (pressed.has('Space') || pressed.has('KeyC')) a |= ACTION_CAST;
+      if (down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW')) a |= ACTION_REEL;
+      if (pressed.has('KeyB')) a |= ACTION_SHOP;
+      if (pressed.has('KeyU')) a |= ACTION_UPGRADE;
+      if (pressed.has('Enter')) a |= ACTION_START;
+      if (pressed.has('KeyN')) a |= ACTION_RESTART;
+      return a;
     },
-    held: (action) => {
-      const codes = action === ACTION_CAST ? CAST : action === ACTION_REEL ? REEL : action === ACTION_SHOP ? SHOP : action === ACTION_UPGRADE ? UPGRADE : action === ACTION_START ? START : action === ACTION_RESTART ? RESTART : new Set();
-      for (const c of codes) if (down.has(c)) return true;
-      return false;
-    },
-    pressed: (action) => {
-      const codes = action === ACTION_CAST ? CAST : action === ACTION_REEL ? REEL : action === ACTION_SHOP ? SHOP : action === ACTION_UPGRADE ? UPGRADE : action === ACTION_START ? START : action === ACTION_RESTART ? RESTART : new Set();
-      for (const c of codes) if (pressed.has(c)) return true;
-      return false;
-    },
-    endFrame: () => pressed.clear(),
+    endFrame() { pressed.clear(); },
   };
 }
 
-export { ACTION_CAST, ACTION_REEL, ACTION_SHOP, ACTION_UPGRADE, ACTION_START, ACTION_RESTART };
+export { endFrame } from './input.js';
