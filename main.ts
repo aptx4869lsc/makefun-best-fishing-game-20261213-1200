@@ -1,8 +1,16 @@
+// Reel Debt — a fishing game entry (Node 22, standard library only).
+// The game lives in game/ as plain static files a desktop browser loads offline.
+// This program copies game/ and screenshots/ beside itself to /output and writes
+// /output/dossier.json with the vendored make.fun library.
+//
+// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
-import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
+import { DossierError, type DossierCaps } from './vendor/makefun-game.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -12,8 +20,12 @@ copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
 copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) {
+  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+}
 
+// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others
+// refuse an entry the scorer would refuse.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -21,37 +33,12 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+
 try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: 65536, screenshots: { max: 4, max_bytes: 524288 }, dashboard: { max_files: 400, max_bytes: 4194304 } }));
+  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
-  console.error(refusalReport(out, 'game', caps, err));
+  console.error(`dossier refused: ${err.message}`);
   process.exitCode = 1;
 }
-
-function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [];
-  const walk = (d: string, rel: string) => {
-    const entries = readdirSyncSafe(d);
-    for (const e of entries) {
-      const full = join(d, e);
-      const r = rel ? rel + '/' + e : e;
-      const st = lstatSyncSafe(full);
-      if (st.isDirectory()) walk(full, r);
-      else checkFile(full, r);
-    }
-  };
-  const checkFile = (full: string, r: string) => {
-    const sz = statSyncSafe(full).size;
-    if (r.length > caps.game_path_max_bytes) lines.push(`dossier cap: ${r} path over ${caps.game_path_max_bytes} bytes`);
-    if (sz > caps.game_max_bytes) lines.push(`dossier cap: ${r} file over ${caps.game_max_bytes} bytes`);
-  };
-  walk(dir, '');
-  if (err.message) lines.push('dossier cap: ' + err.message);
-  return lines.join('\n');
-}
-
-function readdirSyncSafe(p: string): string[] { try { return readdirSync(p); } catch { return []; } }
-function lstatSyncSafe(p: string) { try { return lstatSync(p); } catch { return { isDirectory: () => false } as any; } }
-function statSyncSafe(p: string) { try { return statSync(p); } catch { return { size: 0 } as any; } }

@@ -10,45 +10,34 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyP', 'Escape']);
+const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
-  const keys = new Set();
+export function createInput() {
+  const down = new Set();
   const pressed = new Set();
-  const mouse = { x: 0, y: 0, down: false };
-
-  function onKeyDown(e) {
-    if (!e.repeat) pressed.add(e.code);
-    keys.add(e.code);
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  }
-  function onKeyUp(e) { keys.delete(e.code); }
-  function onMouseMove(e) {
-    const r = canvas.getBoundingClientRect();
-    mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
-    mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
-  }
-  function onMouseDown(e) { mouse.down = true; pressed.add('MouseLeft'); onMouseMove(e); }
-  function onMouseUp(e) { mouse.down = false; }
-
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  canvas.addEventListener('mousemove', onMouseMove);
-  canvas.addEventListener('mousedown', onMouseDown);
-  window.addEventListener('mouseup', onMouseUp);
-
+  const onKey = (e, isDown) => {
+    const blocked = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+    if (blocked.includes(e.code)) e.preventDefault();
+    if (isDown && !down.has(e.code)) pressed.add(e.code);
+    if (isDown) down.add(e.code); else down.delete(e.code);
+  };
+  addEventListener('keydown', (e) => onKey(e, true));
+  addEventListener('keyup', (e) => onKey(e, false));
   return {
-    mouse,
-    isDown(code) { return keys.has(code); },
-    takeActions() {
-      const a = [];
-      if (pressed.has('Space') || pressed.has('KeyC')) a.push(ACTION_CAST);
-      if (keys.has('KeyR') || keys.has('ArrowUp') || keys.has('KeyW')) a.push(ACTION_REEL);
-      if (pressed.has('KeyB')) a.push(ACTION_SHOP);
-      if (pressed.has('KeyU')) a.push(ACTION_UPGRADE);
-      if (pressed.has('Enter')) a.push(ACTION_START);
-      if (pressed.has('KeyP') || pressed.has('Escape')) a.push(ACTION_RESTART);
+    actions() {
+      let a = 0;
+      if (pressed.size && [...pressed].some((c) => CAST.has(c))) a |= ACTION_CAST;
+      if (down.size && [...down].some((c) => REEL.has(c))) a |= ACTION_REEL;
+      if (pressed.size && [...pressed].some((c) => SHOP.has(c))) a |= ACTION_SHOP;
+      if (pressed.size && [...pressed].some((c) => UPGRADE.has(c))) a |= ACTION_UPGRADE;
+      if (pressed.size && [...pressed].some((c) => START.has(c))) a |= ACTION_START;
+      if (pressed.size && [...pressed].some((c) => RESTART.has(c))) a |= ACTION_RESTART;
       pressed.clear();
+      return a;
+    },
+    actionsDown() {
+      let a = 0;
+      if ([...down].some((c) => REEL.has(c))) a |= ACTION_REEL;
       return a;
     },
   };
