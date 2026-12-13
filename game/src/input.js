@@ -13,26 +13,36 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput(canvas) {
-  const input = {
-    actions: 0,
-    mouse: { x: 0, y: 0, down: false },
-    endFrame() { this.actions = 0; },
+  const held = new Set();
+  const pressed = new Set();
+  const onKeyDown = (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
+    if (!e.repeat) pressed.add(e.code);
+    held.add(e.code);
   };
-  const map = (e) => {
-    if (CAST.has(e.code)) input.actions |= ACTION_CAST;
-    if (REEL.has(e.code)) input.actions |= ACTION_REEL;
-    if (SHOP.has(e.code)) input.actions |= ACTION_SHOP;
-    if (UPGRADE.has(e.code)) input.actions |= ACTION_UPGRADE;
-    if (START.has(e.code)) input.actions |= ACTION_START;
-    if (RESTART.has(e.code)) input.actions |= ACTION_RESTART;
+  const onKeyUp = (e) => held.delete(e.code);
+  const onMouseDown = (e) => { pressed.add('Mouse' + e.button); held.add('Mouse' + e.button); };
+  const onMouseUp = (e) => held.delete('Mouse' + e.button);
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mouseup', onMouseUp);
+  return {
+    held: new Set([...CAST, ...REEL, ...SHOP, ...UPGRADE, ...START, ...RESTART].map(() => 0)),
+    actions() {
+      const a = 0;
+      if (pressedHas(pressed, CAST)) a |= ACTION_CAST;
+      if (pressedHas(pressed, REEL)) a |= ACTION_REEL;
+      if (pressedHas(pressed, SHOP)) a |= ACTION_SHOP;
+      if (pressedHas(pressed, UPGRADE)) a |= ACTION_UPGRADE;
+      if (pressedHas(pressed, START)) a |= ACTION_START;
+      if (pressedHas(pressed, RESTART)) a |= ACTION_RESTART;
+      return a;
+    },
+    endFrame() { pressed.clear(); },
   };
-  window.addEventListener('keydown', (e) => { map(e); if (e.code === 'Space') e.preventDefault(); });
-  canvas.addEventListener('mousemove', (e) => {
-    const r = canvas.getBoundingClientRect();
-    input.mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
-    input.mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
-  });
-  canvas.addEventListener('mousedown', () => { input.mouse.down = true; input.actions |= ACTION_CAST; });
-  canvas.addEventListener('mouseup', () => { input.mouse.down = false; });
-  return input;
+}
+function pressedHas(set, codes) {
+  for (const c of codes) if (set.has(c)) return true;
+  return false;
 }
