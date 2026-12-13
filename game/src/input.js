@@ -10,30 +10,26 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
+const RESTART = new Set(['KeyN']);
 
-export function createInput() {
-  const keys = new Set();
-  const pressed = new Set();
-  const state = { actions: 0 };
-
-  function onKeyDown(e) {
-    if (e.repeat) return;
-    keys.add(e.code);
-    pressed.add(e.code);
-    if (CAST.has(e.code)) state.actions |= ACTION_CAST;
-    if (REEL.has(e.code)) state.actions |= ACTION_REEL;
-    if (SHOP.has(e.code)) state.actions |= ACTION_SHOP;
-    if (UPGRADE.has(e.code)) state.actions |= ACTION_UPGRADE;
-    if (START.has(e.code)) state.actions |= ACTION_START | ACTION_RESTART;
-  }
-  function onKeyUp(e) { keys.delete(e.code); }
-
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
-
-  return {
-    state,
-    isDown(code) { return keys.has(code); },
-    endFrame() { pressed.clear(); state.actions = 0; },
+export function createInput(canvas) {
+  const input = {
+    actions: 0,
+    down: new Set(),
+    endFrame() { input.actions = 0; },
+    onKeyDown(e) {
+      if (e.repeat) return;
+      input.down.add(e.code);
+      if (CAST.has(e.code)) input.actions |= ACTION_CAST;
+      if (REEL.has(e.code)) input.actions |= ACTION_REEL;
+      if (SHOP.has(e.code)) input.actions |= ACTION_SHOP;
+      if (UPGRADE.has(e.code)) input.actions |= ACTION_UPGRADE;
+      if (START.has(e.code)) input.actions |= ACTION_START;
+      if (RESTART.has(e.code)) input.actions |= ACTION_RESTART;
+    },
+    onKeyUp(e) { input.down.delete(e.code); },
   };
+  window.addEventListener('keydown', input.onKeyDown);
+  window.addEventListener('keyup', input.onKeyUp);
+  return input;
 }
