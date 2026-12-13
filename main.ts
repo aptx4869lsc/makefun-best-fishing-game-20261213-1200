@@ -54,25 +54,43 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then the same for every file over its cap, then the
- * screenshots, then the game files' count and bytes, then the game paths, then the dossier's own bytes and images.
+ * first: a cap (`dossier cap:`) with the path it refused, then the same walk over every file buildDossier reads.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const push = (line: string) => lines.push(line);
-  const walk = (rel: string): string[] =>
-    Array.from({ length: 2 }, (_, depth) =>
-      Array.from({ length: 2 }, (_, i) => `${rel}/${depth}-${i}.txt`).flat()
-    ).flat();
-  push(`dossier cap: text_max_bytes ${caps.text_max_bytes} — ${err.message}`);
-  for (const rel of walk(label)) push(`dossier cap: text_max_bytes ${caps.text_max_bytes} — ${rel} is over it`);
-  push(`dossier cap: screenshots max ${caps.screenshots.max} — ${err.message}`);
-  push(`dossier cap: screenshots max_bytes ${caps.screenshots.max_bytes} — ${err.message}`);
-  push(`dossier cap: game_max_files ${caps.game_max_files} — ${err.message}`);
-  push(`dossier cap: game_max_bytes ${caps.game_max_bytes} — ${err.message}`);
-  push(`dossier cap: game_path_max_bytes ${caps.game_path_max_bytes} — ${err.message}`);
-  push(`dossier cap: index_html_max_bytes ${INDEX_HTML_MAX_BYTES} — ${err.message}`);
-  push(`dossier cap: dossier_max_bytes ${DOSSIER_MAX_BYTES} — ${err.message}`);
-  push(`dossier cap: dossier_max_images ${DOSSIER_MAX_IMAGES} — ${err.message}`);
-  return lines.join('\n');
+  const push = (cap: string, path: string) => lines.push(`dossier cap: ${cap} — ${path}`);
+  const walk = (rel: string): void => {
+    const abs = join(dir, rel);
+    let st: { isDirectory(): boolean; isFile(): boolean; size: number; mode: number };
+    try {
+      st = lstatSync(abs);
+    } catch {
+      return;
+    }
+    if (st.isDirectory()) {
+      for (const name of readdirSync(abs).sort()) walk(join(rel, name));
+      return;
+    }
+    if (!st.isFile()) return;
+    const bytes = st.size;
+    if (rel === 'dossier.json') {
+      if (bytes > DOSSIER_MAX_BYTES) push('dossier.json over ' + DOSSIER_MAX_BYTES + ' bytes', rel);
+      return;
+    }
+    if (rel.startsWith('screenshots/')) {
+      if (bytes > DOSSIER_MAX_IMAGES) push('screenshot over ' + DOSSIER_MAX_IMAGES + ' bytes', rel);
+      return;
+    }
+    if (rel === 'game/index.html' && bytes > INDEX_HTML_MAX_BYTES) {
+      push('game/index.html over ' + INDEX_HTML_MAX_BYTES + ' bytes', rel);
+      return;
+    }
+    if (rel.startsWith('game/') && bytes > GAME_PATH_MAX_BYTES) {
+      push('game path over ' + GAME_PATH_MAX_BYTES + ' bytes', rel);
+      return;
+    }
+  };
+  walk('');
+  const head = `buildDossier refused ${label} under ${dir}: ${err.message}`;
+  return [head, ...lines].join('\n');
 }

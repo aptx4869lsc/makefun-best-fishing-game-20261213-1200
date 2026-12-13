@@ -14,12 +14,11 @@ const types: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
-  '.svg': 'image/svg+xml',
 };
 
 createServer((req, res) => {
-  const url = decodeURIComponent(req.url ?? '/');
-  const path = normalize(join(root, url.split('?')[0]));
-  if (!path.startsWith(root + sep)) { res.writeHead(403).end(); return; }
-  createReadStream(path).on('error', () => { res.writeHead(404).end(); }).pipe(res);
-}).listen(port, () => console.log(`Serving ${root} at http://localhost:${port}`));
+  const url = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname));
+  const abs = resolve(root, '.' + url);
+  if (!abs.startsWith(root + sep) && abs !== root) { res.writeHead(403); res.end(); return; }
+  createReadStream(abs).on('error', () => { res.writeHead(404); res.end(); }).pipe(res);
+}).listen(port, () => console.log('http://localhost:' + port));

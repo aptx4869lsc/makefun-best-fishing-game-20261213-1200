@@ -11,23 +11,22 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') || 1);
+const seed = Number(params.get('seed') ?? 1);
 
-const world = createWorld(seed);
 const input = createInput(window);
+let world = createWorld(seed);
 const render = createRenderer(canvas);
 
 if (shot) stageShot(world, shot, seed);
-else startDay(world);
 
-let last = 0;
-function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0);
-  last = t;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  const actions = input.pressedActions();
   if (!shot) {
-    step(world, input);
-    if (input.shop && world.state === STATE_PLAY) world.state = STATE_SHOP;
-    if (input.start && world.state === STATE_SHOP) startDay(world);
+    const next = step(world, dt, actions);
+    if (next !== world) world = next;
   }
   render(world);
   requestAnimationFrame(frame);
