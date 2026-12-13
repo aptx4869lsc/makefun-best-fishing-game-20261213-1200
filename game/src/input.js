@@ -17,28 +17,23 @@ export function createInput() {
   const pressed = new Set();
   const onKey = (e) => {
     if (e.repeat) return;
-    if (CAST.has(e.code)) { pressed.add(ACTION_CAST); down.add(ACTION_CAST); }
-    if (REEL.has(e.code)) { down.add(ACTION_REEL); }
-    if (SHOP.has(e.code)) { pressed.add(ACTION_SHOP); down.add(ACTION_SHOP); }
-    if (UPGRADE.has(e.code)) { pressed.add(ACTION_UPGRADE); down.add(ACTION_UPGRADE); }
-    if (START.has(e.code)) { pressed.add(ACTION_START); down.add(ACTION_START); }
-    if (RESTART.has(e.code)) { pressed.add(ACTION_RESTART); down.add(ACTION_RESTART); }
-    if (e.code === 'Escape') down.clear();
+    if (CAST.has(e.code)) pressed.add(ACTION_CAST);
+    if (REEL.has(e.code)) pressed.add(ACTION_REEL);
+    if (SHOP.has(e.code)) pressed.add(ACTION_SHOP);
+    if (UPGRADE.has(e.code)) pressed.add(ACTION_UPGRADE);
+    if (START.has(e.code)) pressed.add(ACTION_START);
+    if (RESTART.has(e.code)) pressed.add(ACTION_RESTART);
+    down.add(e.code);
+    e.preventDefault();
   };
-  const onUp = (e) => {
-    if (CAST.has(e.code)) down.delete(ACTION_CAST);
-    if (REEL.has(e.code)) down.delete(ACTION_REEL);
-    if (SHOP.has(e.code)) down.delete(ACTION_SHOP);
-    if (UPGRADE.has(e.code)) down.delete(ACTION_UPGRADE);
-    if (START.has(e.code)) down.delete(ACTION_START);
-    if (RESTART.has(e.code)) down.delete(ACTION_RESTART);
-  };
+  const onKeyUp = (e) => { down.delete(e.code); };
   addEventListener('keydown', onKey);
-  addEventListener('keyup', onUp);
+  addEventListener('keyup', onKeyUp);
   return {
-    down: () => down,
-    pressed: () => pressed,
-    clearPressed: () => pressed.clear(),
-    dispose: () => { removeEventListener('keydown', onKey); removeEventListener('keyup', onUp); },
+    pressed() { const p = pressed; pressed = new Set(); return p; },
+    isDown(code) { return down.has(code); },
+    dispose() { removeEventListener('keydown', onKey); removeEventListener('keyup', onKeyUp); },
   };
 }
+
+let pressed = new Set();

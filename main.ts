@@ -54,30 +54,52 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then the file's size and the cap it is over.
+ * first: a cap (`dossier cap:`) with the path that broke it, then every file over a byte cap, then every path over the
+ * path cap, then every screenshot over its byte cap, then the dossier's own byte cap. `kind` is what the entry is
+ * called in the report (`game` or `app`).
  */
-function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [];
-  const push = (cap: string, path: string, size: number, over: number) =>
-    lines.push(`${cap}: ${path} is ${size} bytes, over by ${over}`);
-  const walk = (d: string, rel: string) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = join(d, e.name);
-      const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) walk(p, r);
-      else if (e.isFile()) {
-        const st = lstatSync(p);
-        if (st.size > caps.text_max_bytes) push('text_max_bytes', r, st.size, st.size - caps.text_max_bytes);
+function refusalReport(dir: string, kind: string, caps: DossierCaps, err: DossierError): string {
+  const lines: string[] = [`dossier cap: ${err.message}`];
+  const walk = (d: string, rel: string): void => {
+    for (const name of readdirSyncSafe(d)) {
+      const full = join(d, name);
+      const next = rel ? `${rel}/${name}` : name;
+      const st = lstatSafe(full);
+      if (st === undefined) continue;
+      if (st.isDirectory()) walk(full, next);
+      else if (st.isFile()) {
+        const bytes = st.size;
+        if (bytes > caps.text_max_bytes) lines.push(`${kind} file: ${next} is ${bytes} bytes, over ${caps.text_max_bytes}`);
+        if (Buffer.byteLength(next, 'utf8') > caps.game_path_max_bytes) lines.push(`${kind} path: ${next} is over ${caps.game_path_max_bytes} bytes`);
       }
     }
   };
-  walk(dir, '');
-  for (const img of readdirSync(join(dir, 'screenshots'), { withFileTypes: true })) {
-    if (!img.isFile()) continue;
-    const st = lstatSync(join(dir, 'screenshots', img.name));
-    if (st.size > caps.screenshots.max_bytes)
-      push('screenshot max_bytes', `screenshots/${img.name}`, st.size, st.size - caps.screenshots.max_bytes);
+  walk(join(dir, kind), '');
+  const shotsDir = join(dir, 'screenshots');
+  if (existsSync(shotsDir)) {
+    for (const name of readdirSyncSafe(shotsDir)) {
+      const full = join(shotsDir, name);
+      const st = lstatSafe(full);
+      if (st === undefined || !st.isFile()) continue;
+      if (st.size > caps.screenshots.max_bytes) lines.push(`screenshot: ${name} is ${st.size} bytes, over ${caps.screenshots.max_bytes}`);
+    }
   }
-  if (lines.length === 0) lines.push(`${label}: no cap named by buildDossier (${err.message})`);
+  const dossierPath = join(dir, 'dossier.json');
+  if (existsSync(dossierPath)) {
+    const bytes = statSafe(dossierPath)?.size ?? 0;
+    if (bytes > DOSSIER_MAX_BYTES) lines.push(`dossier: dossier.json is ${bytes} bytes, over ${DOSSIER_MAX_BYTES}`);
+  }
+  if (lines.length > DOSSIER_MAX_IMAGES) lines.push(`dossier: ${lines.length - 1} refusals listed, over ${DOSSIER_MAX_IMAGES}`);
   return lines.join('\n');
+}
+
+function readdirSyncSafe(d: string): string[] {
+  try { return readdirSync(d); } catch { return []; }
+}
+function lstatSafe(p: string): { isDirectory(): boolean; isFile(): boolean; size: number } | undefined {
+  try { const st = lstatSync(p); return { isDirectory: () => st.isDirectory(), isFile: () => st.isFile(), size: st.size }; }
+  catch { return undefined; }
+}
+function statSafe(p: string): { size: number } | undefined {
+  try { return { size: statSync(p).size }; } catch { return undefined; }
 }
