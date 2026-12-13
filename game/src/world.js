@@ -10,29 +10,27 @@ export const FISH_STATE = { IDLE: 0, BITING: 1, HOOKED: 2, ESCAPING: 3 };
 
 const FISH_KINDS = [
   { name: 'Bluegill', value: 3, color: '#7fb3d5', size: 16 },
-  { name: 'Catfish', value: 9, color: '#5d6d7e', size: 26 },
-  { name: 'Bass', value: 14, color: '#4a6fa5', size: 22 },
-  { name: 'Gar', value: 22, color: '#6b8e23', size: 34 },
-  { name: 'Sturgeon', value: 40, color: '#78909c', size: 44 },
+  { name: 'Bass', value: 8, color: '#5d8a3a', size: 24 },
+  { name: 'Catfish', value: 12, color: '#6b5b4a', size: 30 },
+  { name: 'Gar', value: 20, color: '#8a9a5b', size: 38 },
 ];
 
 export function createWorld(seed) {
-  const random = createRandom(seed);
   return {
     state: STATE_TITLE,
     day: 1,
     time: 0,
     coins: START_MONEY,
+    bait: START_BAIT,
     caught: 0,
-    dayWorth: 0,
+    earned: 0,
     cast: false,
     reeling: false,
-    hookX: ROD.tipX,
-    hookY: ROD.tipY + 40,
+    hookDepth: 0,
     fish: [],
-    rod: SHOP.rod,
-    bait: SHOP.bait,
-    random,
+    hooked: null,
+    pullForce: 0,
+    random: createRandom(seed),
   };
 }
 
@@ -41,76 +39,93 @@ export function startDay(world) {
   world.time = 0;
   world.cast = false;
   world.reeling = false;
+  world.hookDepth = 0;
   world.fish = [];
-  world.hookX = ROD.tipX;
-  world.hookY = ROD.tipY + 40;
+  world.hooked = null;
+  world.bait = Math.max(world.bait, START_BAIT);
 }
 
 export function step(world, dt) {
   if (world.state !== STATE_PLAY) return;
   world.time += dt;
   if (world.time >= DAY_SECONDS) {
-    world.state = STATE_OVER;
-    world.dayWorth = dayWorth(world);
+    world.state = STATE_SHOP;
     return;
   }
-  if (world.cast) {
-    world.hookY += 180 * dt;
-    if (world.hookY > FIELD_H - 40) world.hookY = FIELD_H - 40;
+  if (world.cast && world.hookDepth < 320) {
+    world.hookDepth += 260 * dt;
   }
-  if (world.reeling) {
-    world.hookY -= 260 * dt;
-    if (world.hookY < ROD.tipY + 30) {
-      const f = world.fish.find((x) => x.state === FISH_STATE.HOOKED);
-      if (f) {
-        world.coins += f.value;
-        world.caught += 1;
-        f.state = FISH_STATE.IDLE;
-        f.x = -999;
-      }
+  if (world.reeling && world.hookDepth > 0) {
+    world.hookDepth -= 200 * dt;
+    if (world.hookDepth <= 0) {
       world.cast = false;
-      world.reeling = false;
-      world.hookY = ROD.tipY + 40;
+      world.hookDepth = 0;
     }
+  }
+  if (world.hooked) {
+    const f = world.hooked;
+    f.y = ROD.tipY + world.hookDepth;
+    f.x += (PLAYER.x - f.x) * 0.04;
+    world.pullForce = FISH.pullBase + Math.sin(world.time * 6) * FISH.pullSpread;
+    if (world.reeling && world.hookDepth <= 0) {
+      world.coins += f.value;
+      world.caught += 1;
+      world.earned += f.value;
+      world.hooked = null;
+      world.cast = false;
+    }
+    return;
   }
   for (const f of world.fish) {
-    if (f.state === FISH_STATE.IDLE) {
-      f.x += (world.hookX - f.x) * 0.4 * dt;
-      f.y += (world.hookY - f.y) * 0.4 * dt;
-      if (Math.hypot(f.x - world.hookX, f.y - world.hookY) < FISH.radius + f.size * 0.5) {
+    if (f.state === FISH_STATE.IDLE && world.cast && world.hookDepth > 60) {
+      const dx = f.x - PLAYER.x;
+      const dy = f.y - (ROD.tipY + world.hookDepth);
+      if (Math.hypot(dx, dy) < 40) {
         f.state = FISH_STATE.BITING;
-        f.bite = 1.1;
+        f.biteTimer = FISH.biteWindow;
       }
-    } else if (f.state === FISH_STATE.BITING) {
-      f.bite -= dt;
-      if (f.bite <= 0) f.state = FISH_STATE.ESCAPING;
-      if (world.reeling) f.state = FISH_STATE.HOOKED;
-    } else if (f.state === FISH_STATE.ESCAPING) {
-      f.x += (f.x < world.hookX ? -1 : 1) * 60 * dt;
+    }
+    if (f.state === FISH_STATE.BITING) {
+      f.biteTimer -= dt;
+      if (f.biteTimer <= 0) f.state = FISH_STATE.ESCAPING;
+      if (world.reeling) {
+        f.state = FISH_STATE.HOOKED;
+        world.hooked = f;
+      }
+    }
+    if (f.state === FISH_STATE.ESCAPING) {
+      f.y += 60 * dt;
     }
   }
-  if (world.fish.length < FISH.maxOnLine && world.random() < 0.02) {
+  if (world.fish.length < 8 && world.random() < 0.04) {
     const kind = FISH_KINDS[Math.floor(world.random() * FISH_KINDS.length)];
-    world.fish.push({ ...kind, x: 200 + world.random() * 880, y: 200 + world.random() * 380, state: FISH_STATE.IDLE });
+    world.fish.push({
+      x: PLAYER.x + (world.random() - 0.5) * 500,
+      y: FIELD.waterY + 80 + world.random() * 400,
+      size: kind.size,
+      color: kind.color,
+      state: FISH_STATE.IDLE,
+      value: kind.value,
+      biteTimer: 0,
+    });
   }
 }
-
-const FIELD_H = 720;
 
 export function buy(world, key) {
   const item = SHOP[key];
   if (item && world.coins >= item.price) {
     world.coins -= item.price;
-    if (key.startsWith('rod')) world.rod = item;
-    else world.bait = item;
   }
 }
 
 export function dayWorth(world) {
-  return world.caught * 6 - DOCK_FEE;
+  return world.earned - DOCK_FEE * world.day;
 }
 
 export function nextDay(world) {
   world.day += 1;
-  if (world.day > MAX_DAY) world.state = STATE_OVER;
+  world.coins -= DOCK_FEE;
+  if (world.day > MAX_DAY || world.coins < 0) {
+    world.state = STATE_OVER;
+  }
 }

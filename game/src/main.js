@@ -15,7 +15,7 @@ const seed = Number(params.get('seed') ?? 1);
 
 const input = createInput();
 const world = createWorld(seed);
-const render = createRenderer(canvas);
+const renderer = createRenderer(canvas);
 
 if (shot) {
   stageShot(world, shot, seed);
@@ -34,32 +34,29 @@ function frame(now) {
     update();
     acc -= STEP;
   }
-  render.draw(world, input);
+  renderer.draw(world, input);
+  endFrame(input);
   requestAnimationFrame(frame);
 }
 
 function update() {
   if (world.state === STATE_TITLE) {
-    if (input.wasPressed([ACTION_START])) startDay(world);
-    endFrame(input);
+    if (input.isPressed([ACTION_START])) startDay(world);
     return;
   }
   if (world.state === STATE_OVER) {
-    if (input.wasPressed([ACTION_RESTART])) startDay(world);
-    endFrame(input);
+    if (input.isPressed([ACTION_RESTART])) startDay(world);
     return;
   }
   if (world.state === STATE_SHOP) {
-    if (input.wasPressed([ACTION_SHOP])) { world.state = STATE_PLAY; }
-    if (input.wasPressed([ACTION_UPGRADE])) buy(world, 'rod3');
-    endFrame(input);
+    if (input.isPressed([ACTION_UPGRADE])) buy(world, 'rod2');
+    if (input.isPressed([ACTION_CAST])) startDay(world);
     return;
   }
-  if (input.wasPressed([ACTION_CAST])) world.cast = true;
-  if (input.wasPressed([ACTION_REEL])) world.reeling = true;
-  if (input.wasPressed([ACTION_SHOP])) world.state = STATE_SHOP;
+  if (input.isPressed([ACTION_CAST])) world.cast = true;
+  if (input.isPressed([ACTION_REEL])) world.reeling = true;
+  if (input.isPressed([ACTION_SHOP]) && world.hookDepth === 0) world.state = STATE_SHOP;
   step(world, STEP);
-  endFrame(input);
 }
 
 requestAnimationFrame(frame);

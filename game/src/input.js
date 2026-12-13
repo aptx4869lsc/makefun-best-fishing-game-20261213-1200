@@ -10,41 +10,31 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyN']);
+const RESTART = new Set(['KeyP']);
 
 export function createInput() {
   const down = new Set();
   const pressed = new Set();
-  const onKeyDown = (e) => {
-    if (!e.repeat) pressed.add(e.code);
-    down.add(e.code);
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  const onKey = (e) => {
+    const code = e.code;
+    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
+    if (e.type === 'keydown') {
+      if (!down.has(code)) pressed.add(code);
+      down.add(code);
+    } else if (e.type === 'keyup') {
+      down.delete(code);
+    }
   };
-  const onKeyUp = (e) => down.delete(e.code);
-  const onBlur = () => down.clear();
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
-  const mouse = { x: 0, y: 0, down: false };
-  const onMouseMove = (e) => { mouse.x = e.clientX; mouse.y = e.clientY; };
-  const onMouseDown = (e) => { mouse.down = true; pressed.add('MouseLeft'); };
-  const onMouseUp = () => { mouse.down = false; };
-  canvasMouse();
-  function canvasMouse() {
-    const c = document.getElementById('game');
-    c.addEventListener('mousemove', onMouseMove);
-    c.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-  }
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onKey);
+  const mouse = { x: 0, y: 0, down: false, clicked: false };
+  addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  addEventListener('mousedown', (e) => { mouse.down = true; mouse.clicked = true; });
+  addEventListener('mouseup', () => { mouse.down = false; });
   return {
-    down, pressed, mouse,
     isDown: (codes) => codes.some((c) => down.has(c)),
-    wasPressed: (codes) => codes.some((c) => pressed.has(c)),
-    endFrame: () => pressed.clear(),
+    isPressed: (codes) => codes.some((c) => pressed.has(c)),
+    mouse,
+    endFrame() { pressed.clear(); mouse.clicked = false; },
   };
-}
-
-export function actionOf(input, map) {
-  if (input.wasPressed(map)) return true;
-  return false;
 }

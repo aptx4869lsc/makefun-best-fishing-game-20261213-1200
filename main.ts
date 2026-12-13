@@ -40,10 +40,82 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  for (const refusal of err.refusals) {
-    lines.push(`dossier cap: ${refusal.path} over ${refusal.cap} (${refusal.actual})`);
-  }
-  return `buildDossier refused ${label} in ${dir}:\n${lines.join('\n')}`;
+  const seen = new Set<string>();
+  const add = (path: string, cap: string) => {
+    const key = path + '|' + cap;
+    if (seen.has(key)) return;
+    seen.add(key);
+    lines.push(`dossier cap: ${path} over ${cap}`);
+  };
+  const walk = (rel: string) => {
+    const full = join(dir, rel);
+    if (!existsSync(full)) return;
+    const st = statSyncSafe(full);
+    if (st === null) return;
+    if (st.isDirectory()) {
+      for (const name of readdirSafe(full)) walk(rel === '' ? name : rel + '/' + name);
+      return;
+    }
+    const bytes = st.size;
+    if (bytes > caps.text_max_bytes) add(rel, `text_max_bytes ${caps.text_max_bytes}`);
+    if (rel.startsWith('screenshots/') && bytes > caps.screenshots.max_bytes) add(rel, `screenshot_max_bytes ${caps.screenshots.max_bytes}`);
+    if (rel.startsWith('game/') && bytes > GAME_PATH_MAX_BYTES) add(rel, `game_path_max_bytes ${GAME_PATH_MAX_BYTES}`);
+    if (rel === 'game/index.html' && bytes > INDEX_HTML_MAX_BYTES) add(rel, `index_html_max_bytes ${INDEX_HTML_MAX_BYTES}`);
+  };
+  walk('');
+  const shots = countFiles(join(dir, 'screenshots'));
+  if (shots > caps.screenshots.max) add('screenshots/', `screenshots_max ${caps.screenshots.max}`);
+  const gameFiles = countFiles(join(dir, 'game'));
+  if (gameFiles > caps.game_max_files) add('game/', `game_max_files ${caps.game_max_files}`);
+  const gameBytes = dirBytes(join(dir, 'game'));
+  if (gameBytes > caps.game_max_bytes) add('game/', `game_max_bytes ${caps.game_max_bytes}`);
+  if (lines.length === 0) lines.push(`dossier cap: ${err.message}`);
+  return lines.join('\n');
 }
 
-export {};
+function statSyncSafe(p: string): { isDirectory(): boolean; size: number } | null {
+  try {
+    const st = statSync(p);
+    return { isDirectory: () => st.isDirectory(), size: st.size };
+  } catch {
+    return null;
+  }
+}
+
+function readdirSafe(p: string): string[] {
+  try {
+    return readdirSync(p);
+  } catch {
+    return [];
+  }
+}
+
+function countFiles(p: string): number {
+  let n = 0;
+  const walk = (d: string) => {
+    for (const name of readdirSafe(d)) {
+      const full = join(d, name);
+      const st = statSyncSafe(full);
+      if (st === null) continue;
+      if (st.isDirectory()) walk(full);
+      else n++;
+    }
+  };
+  walk(p);
+  return n;
+}
+
+function dirBytes(p: string): number {
+  let total = 0;
+  const walk = (d: string) => {
+    for (const name of readdirSafe(d)) {
+      const full = join(d, name);
+      const st = statSyncSafe(full);
+      if (st === null) continue;
+      if (st.isDirectory()) walk(full);
+      else total += st.size;
+    }
+  };
+  walk(p);
+  return total;
+}
