@@ -11,49 +11,39 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
+const seed = Number(params.get('seed') || 1);
 
 const world = createWorld(seed);
-const input = createInput();
+const input = createInput(window);
 const render = createRenderer(canvas);
 
-if (shot) stageShot(world, shot);
-else if (!shot) world.state = STATE_TITLE;
+if (shot) {
+  stageShot(world, shot);
+} else {
+  world.state = STATE_TITLE;
+}
 
 let last = performance.now();
-let acc = 0;
-const SHOP_ITEMS = [];
-
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    update();
-    acc -= STEP;
+  const actions = input.take();
+  for (const code of actions.pressed) {
+    const a = actionFor(code);
+    if (a === ACTION_START && world.state === STATE_TITLE) startDay(world);
+    if (a === ACTION_CAST) cast(world);
+    if (a === ACTION_REEL) reel(world);
+    if (a === ACTION_SHOP && world.state === STATE_SHOP) restock(world);
+    if (a === ACTION_UPGRADE && world.state === STATE_SHOP) {
+      if (world.rod === undefined || world.rod.name !== 'Boat Rod') buy(world, SHOP.rod2);
+      else buy(world, SHOP.bait);
+    }
+    if (a === ACTION_RESTART && world.state === STATE_OVER) {
+      Object.assign(world, createWorld(seed));
+    }
   }
+  step(world, dt);
   render(world);
   requestAnimationFrame(frame);
 }
-
-function update() {
-  if (world.state === STATE_TITLE) {
-    if (input.consume(ACTION_START)) startDay(world);
-  } else if (world.state === STATE_PLAY) {
-    if (input.consume(ACTION_CAST)) cast(world);
-    if (input.consume(ACTION_REEL)) reel(world);
-    if (input.consume(ACTION_SHOP)) { world.state = STATE_SHOP; endDay(world); }
-    step(world, STEP);
-  } else if (world.state === STATE_SHOP) {
-    if (input.consume(ACTION_UPGRADE)) {
-      const it = SHOP_ITEMS[0];
-      if (it) buy(world, it);
-    }
-    if (input.consume(ACTION_START)) restock(world);
-  } else if (world.state === STATE_OVER) {
-    if (input.consume(ACTION_RESTART)) location.reload();
-  }
-  input.endFrame();
-}
-
 requestAnimationFrame(frame);

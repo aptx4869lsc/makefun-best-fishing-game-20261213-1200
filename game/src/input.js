@@ -12,25 +12,36 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput() {
-  const down = new Set();
-  const pressed = new Set();
-  const onKey = (e, down_) => {
-    const code = e.code;
-    if (down_) down.add(code); else down.delete(code);
-    if (down_ && !e.repeat) pressed.add(code);
-  };
-  addEventListener('keydown', (e) => { onKey(e, true); });
-  addEventListener('keyup', (e) => { onKey(e, false); });
+let down = new Set();
+let pressed = new Set();
+
+export function createInput(target) {
+  function onKey(e) {
+    if (e.repeat) return;
+    if (e.type === 'keydown') {
+      down.add(e.code);
+      pressed.add(e.code);
+    } else {
+      down.delete(e.code);
+    }
+  }
+  target.addEventListener('keydown', onKey);
+  target.addEventListener('keyup', onKey);
   return {
-    down: () => down,
-    pressed: () => pressed,
-    consume(action) {
-      const map = { [ACTION_CAST]: CAST, [ACTION_REEL]: REEL, [ACTION_SHOP]: SHOP, [ACTION_UPGRADE]: UPGRADE, [ACTION_START]: START, [ACTION_RESTART]: RESTART };
-      const set = map[action];
-      for (const code of set) if (pressed.has(code)) { pressed.delete(code); return true; }
-      return false;
+    take() {
+      const p = pressed;
+      pressed = new Set();
+      return { down, pressed: p };
     },
-    endFrame() { pressed.clear(); },
   };
+}
+
+export function actionFor(code) {
+  if (CAST.has(code)) return ACTION_CAST;
+  if (REEL.has(code)) return ACTION_REEL;
+  if (SHOP.has(code)) return ACTION_SHOP;
+  if (UPGRADE.has(code)) return ACTION_UPGRADE;
+  if (START.has(code)) return ACTION_START;
+  if (RESTART.has(code)) return ACTION_RESTART;
+  return 0;
 }
