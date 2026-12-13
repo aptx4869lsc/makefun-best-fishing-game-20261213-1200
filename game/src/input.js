@@ -13,42 +13,40 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput() {
+  const down = new Set();
   const pressed = new Set();
-  const once = new Set();
-
-  function onKeyDown(event) {
-    if (event.repeat) return;
-    pressed.add(event.code);
-    once.add(event.code);
-    if (CAST.has(event.code) || REEL.has(event.code) || SHOP.has(event.code) ||
-        UPGRADE.has(event.code) || START.has(event.code) || RESTART.has(event.code)) {
-      event.preventDefault();
+  const onKey = (e, isDown) => {
+    const code = e.code;
+    if (isDown) {
+      if (!down.has(code)) pressed.add(code);
+      down.add(code);
+    } else {
+      down.delete(code);
     }
-  }
-
-  function onKeyUp(event) {
-    pressed.delete(event.code);
-  }
-
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-
+    if (CAST.has(code) || REEL.has(code) || SHOP.has(code) || UPGRADE.has(code) || START.has(code) || RESTART.has(code)) {
+      e.preventDefault();
+    }
+  };
+  addEventListener('keydown', (e) => onKey(e, true));
+  addEventListener('keyup', (e) => onKey(e, false));
   return {
-    down(code) { return pressed.has(code); },
-    pressedActions() {
-      const actions = [];
-      if (once.has('Space') || once.has('KeyC')) actions.push(ACTION_CAST);
-      if (once.has('KeyR') || once.has('ArrowUp') || once.has('KeyW')) actions.push(ACTION_REEL);
-      if (once.has('KeyB')) actions.push(ACTION_SHOP);
-      if (once.has('KeyU')) actions.push(ACTION_UPGRADE);
-      if (once.has('Enter')) actions.push(ACTION_START);
-      if (once.has('KeyN')) actions.push(ACTION_RESTART);
-      once.clear();
-      return actions;
+    down,
+    pressed,
+    take: () => {
+      const p = pressed;
+      pressed = new Set();
+      return p;
     },
-    dispose() {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
+    action: (p, mask) => {
+      for (const code of p) {
+        if (mask === ACTION_CAST && CAST.has(code)) return true;
+        if (mask === ACTION_REEL && REEL.has(code)) return true;
+        if (mask === ACTION_SHOP && SHOP.has(code)) return true;
+        if (mask === ACTION_UPGRADE && UPGRADE.has(code)) return true;
+        if (mask === ACTION_START && START.has(code)) return true;
+        if (mask === ACTION_RESTART && RESTART.has(code)) return true;
+      }
+      return false;
     },
   };
 }
