@@ -13,30 +13,42 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput() {
-  const down = new Set();
   const pressed = new Set();
-  const onKey = (e) => {
-    const code = e.code;
-    if (code === 'Tab' || code === 'Space') e.preventDefault();
-    if (!down.has(code)) pressed.add(code);
-    down.add(code);
-  };
-  const onUp = (e) => { down.delete(e.code); };
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onUp);
+  const once = new Set();
+
+  function onKeyDown(event) {
+    if (event.repeat) return;
+    pressed.add(event.code);
+    once.add(event.code);
+    if (CAST.has(event.code) || REEL.has(event.code) || SHOP.has(event.code) ||
+        UPGRADE.has(event.code) || START.has(event.code) || RESTART.has(event.code)) {
+      event.preventDefault();
+    }
+  }
+
+  function onKeyUp(event) {
+    pressed.delete(event.code);
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+
   return {
-    down: () => down,
-    pressed: () => pressed,
-    endFrame: () => pressed.clear(),
-    actions() {
-      const a = 0;
-      if ([...pressed].some((c) => CAST.has(c))) return a | ACTION_CAST;
-      if ([...pressed].some((c) => START.has(c))) return a | ACTION_START;
-      if ([...pressed].some((c) => RESTART.has(c))) return a | ACTION_RESTART;
-      if ([...pressed].some((c) => SHOP.has(c))) return a | ACTION_SHOP;
-      if ([...pressed].some((c) => UPGRADE.has(c))) return a | ACTION_UPGRADE;
-      if ([...down].some((c) => REEL.has(c))) return a | ACTION_REEL;
-      return a;
+    down(code) { return pressed.has(code); },
+    pressedActions() {
+      const actions = [];
+      if (once.has('Space') || once.has('KeyC')) actions.push(ACTION_CAST);
+      if (once.has('KeyR') || once.has('ArrowUp') || once.has('KeyW')) actions.push(ACTION_REEL);
+      if (once.has('KeyB')) actions.push(ACTION_SHOP);
+      if (once.has('KeyU')) actions.push(ACTION_UPGRADE);
+      if (once.has('Enter')) actions.push(ACTION_START);
+      if (once.has('KeyN')) actions.push(ACTION_RESTART);
+      once.clear();
+      return actions;
+    },
+    dispose() {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
     },
   };
 }

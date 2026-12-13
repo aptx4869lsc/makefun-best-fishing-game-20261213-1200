@@ -14,26 +14,43 @@ const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
 const input = createInput();
+const renderer = createRenderer(canvas);
 const world = createWorld(seed);
-const render = createRenderer(canvas);
 
 if (shot) {
   stageShot(world, shot, seed);
-  render(world);
-  document.getElementById('status').textContent = `shot:${shot}`;
 } else {
-  let last = 0;
-  function frame(t) {
-    const dt = Math.min((t - last) / 1000, 0.05);
-    last = t;
-    const actions = input.actions();
-    if (actions & ACTION_UPGRADE && world.state === STATE_SHOP) {
-      buy(world, 'rod2');
+  world.state = STATE_TITLE;
+}
+
+let last = performance.now();
+let acc = 0;
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  acc += dt;
+  while (acc >= STEP) {
+    const actions = input.pressedActions();
+    if (world.state === STATE_PLAY) {
+      step(world, STEP, actions);
     }
-    step(world, actions, dt);
-    render(world);
-    input.endFrame();
-    requestAnimationFrame(frame);
+    if (actions.includes(ACTION_SHOP) && world.state === STATE_PLAY) {
+      world.state = STATE_SHOP;
+    } else if (actions.includes(ACTION_SHOP) && world.state === STATE_SHOP) {
+      world.state = STATE_PLAY;
+    }
+    if (actions.includes(ACTION_START) && world.state === STATE_TITLE) {
+      startDay(world);
+    }
+    if (actions.includes(ACTION_RESTART) && world.state === STATE_OVER) {
+      world.day += 1;
+      startDay(world);
+    }
+    acc -= STEP;
   }
+  renderer.draw(world);
   requestAnimationFrame(frame);
 }
+
+requestAnimationFrame(frame);
