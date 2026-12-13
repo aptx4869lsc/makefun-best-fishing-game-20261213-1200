@@ -13,41 +13,30 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput() {
-  const held = new Set();
+  const down = new Set();
   const pressed = new Set();
-  const onKeyDown = (e) => {
+  const onKey = (e) => {
     if (e.repeat) return;
-    held.add(e.code);
+    down.add(e.code);
     pressed.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || START.has(e.code)) e.preventDefault();
+    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
   };
-  const onKeyUp = (e) => held.delete(e.code);
-  const onBlur = () => held.clear();
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
-  const mouse = { x: 0, y: 0, down: false };
-  const canvas = document.getElementById('game');
-  const toLocal = (e) => {
-    const r = canvas.getBoundingClientRect();
-    mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
-    mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
-  };
-  canvas.addEventListener('mousemove', toLocal);
-  canvas.addEventListener('mousedown', (e) => { toLocal(e); mouse.down = true; });
-  window.addEventListener('mouseup', () => { mouse.down = false; });
+  const onUp = (e) => { down.delete(e.code); };
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onUp);
   return {
-    held, mouse,
-    actions() {
-      const a = pressed;
-      if (a.has('Space') || a.has('KeyC')) a.add(ACTION_CAST);
-      if (a.has('KeyR') || a.has('ArrowUp') || a.has('KeyW')) a.add(ACTION_REEL);
-      if (a.has('KeyB')) a.add(ACTION_SHOP);
-      if (a.has('KeyU')) a.add(ACTION_UPGRADE);
-      if (a.has('Enter')) a.add(ACTION_START);
-      if (a.has('KeyN')) a.add(ACTION_RESTART);
-      return a;
-    },
-    endFrame() { pressed.clear(); },
+    isDown: (code) => down.has(code),
+    pressed: (code) => pressed.has(code),
+    endFrame: () => pressed.clear(),
   };
+}
+
+export function actionFor(code) {
+  if (CAST.has(code)) return ACTION_CAST;
+  if (REEL.has(code)) return ACTION_REEL;
+  if (SHOP.has(code)) return ACTION_SHOP;
+  if (UPGRADE.has(code)) return ACTION_UPGRADE;
+  if (START.has(code)) return ACTION_START;
+  if (RESTART.has(code)) return ACTION_RESTART;
+  return 0;
 }
