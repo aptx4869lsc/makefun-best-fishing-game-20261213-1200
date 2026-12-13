@@ -40,11 +40,22 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const walk = (d: string, label: string) => {
-    const rel = d === dir ? label : join(label, d.slice(dir.length + 1));
-    const entry = err.entries.find((e) => e.path === rel);
-    if (entry) lines.push(`dossier cap: ${entry.cap} over ${entry.path} (${entry.actual} bytes)`);
+  const walk = (d: string, rel: string) => {
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const relPath = join(rel, entry.name);
+      if (relPath.length > caps.game_path_max_bytes) lines.push(`dossier cap: game_path_max_bytes ${caps.game_path_max_bytes} over ${relPath}`);
+      if (entry.isDirectory()) walk(join(d, entry.name), relPath);
+      else {
+        const bytes = lstatSync(join(d, entry.name)).size;
+        if (bytes > GAME_PATH_MAX_BYTES) lines.push(`dossier cap: game_path_max_bytes ${caps.game_path_max_bytes} over ${relPath}`);
+      }
+    }
   };
-  walk(err.path, label);
-  return lines.join('\n') || `dossier cap: ${err.message}`;
+  walk(join(out, dir), '');
+  for (const img of readdirSync(join(out, 'screenshots'))) {
+    const bytes = lstatSync(join(out, 'screenshots', img)).size;
+    if (bytes > caps.screenshots.max_bytes) lines.push(`dossier cap: screenshots.max_bytes ${caps.screenshots.max_bytes} over screenshots/${img}`);
+  }
+  lines.push(`dossier cap: ${err.message}`);
+  return lines.join('\n');
 }
