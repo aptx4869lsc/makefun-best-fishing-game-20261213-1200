@@ -13,29 +13,36 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput(canvas);
 const world = createWorld(seed);
+const input = createInput(canvas);
 const render = createRenderer(canvas);
 
 if (shot) {
   stageShot(world, shot, seed);
-  render.draw(world, input);
-  return;
+} else {
+  world.state = STATE_TITLE;
 }
 
 let last = performance.now();
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  const actions = 0;
-  if (input.justPressed('Space') || input.justPressed('KeyC')) actions |= ACTION_CAST;
-  if (input.down('KeyR') || input.down('ArrowUp') || input.down('KeyW')) actions |= ACTION_REEL;
-  if (input.justPressed('KeyB')) actions |= ACTION_SHOP;
-  if (input.justPressed('KeyU')) actions |= ACTION_UPGRADE;
-  if (input.justPressed('Enter')) actions |= ACTION_START;
-  if (input.justPressed('KeyN')) actions |= ACTION_RESTART;
-  step(world, actions, dt);
-  render.draw(world, input);
+  if (!shot) {
+    step(world, input, dt);
+    if (input.actions & ACTION_START && world.state === STATE_TITLE) startDay(world);
+    if (input.actions & ACTION_SHOP && world.state === STATE_PLAY) world.state = STATE_SHOP;
+    if (input.actions & ACTION_SHOP && world.state === STATE_SHOP) world.state = STATE_PLAY;
+    if (input.actions & ACTION_UPGRADE && world.state === STATE_SHOP) {
+      buy(world, 'rod2');
+    }
+    if (input.actions & ACTION_RESTART && world.state === STATE_OVER) {
+      world.state = STATE_TITLE;
+      world.money = 0;
+      world.caughtValue = 0;
+      world.day = 1;
+    }
+  }
+  render(world);
   endFrame(input);
   requestAnimationFrame(frame);
 }

@@ -14,31 +14,28 @@ const types: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
-  '.json': 'application/json; charset=utf-8',
 };
 
 const server = createServer((req, res) => {
-  const url = req.url ?? '/';
-  const path = normalize(join(root, '.' + url.split('?')[0]));
+  const url = decodeURIComponent(req.url ?? '/');
+  const path = normalize(join(root, url));
   if (!path.startsWith(root + sep) && path !== root) {
-    res.writeHead(403);
-    res.end('forbidden');
+    res.writeHead(403).end('forbidden');
     return;
   }
   try {
-    const stat = statSync(path);
-    if (stat.isDirectory()) {
+    const st = statSync(path);
+    if (st.isDirectory()) {
       const index = join(path, 'index.html');
+      res.writeHead(200, { 'content-type': types['.html'] });
       createReadStream(index).pipe(res);
       return;
     }
     res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
     createReadStream(path).pipe(res);
   } catch {
-    res.writeHead(404);
-    res.end('not found');
+    res.writeHead(404).end('not found');
   }
 });
 

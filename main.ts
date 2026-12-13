@@ -15,12 +15,16 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+function copyFiles(src: string, dest: string): void {
+  if (!existsSync(src)) return;
+  cpSync(src, dest, { recursive: true });
+}
+
 mkdirSync(out, { recursive: true });
 copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
-copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+copyFiles(join(here, 'game'), join(out, 'game'));
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
@@ -54,49 +58,32 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then the same walk again for the other caps, so one run
- * shows every problem instead of one. A walk that finds nothing prints nothing.
+ * first: a cap (`dossier cap:`) with the path it refused, then every file over it, one per line.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [];
-  const push = (cap: string, path: string) => lines.push(`dossier cap: ${cap} over ${path}`);
-  const walk = (sub: string, kind: 'game' | 'screenshots' | 'dossier') => {
-    const base = join(dir, sub);
-    if (!existsSync(base)) return;
-    const entries = readAll(base);
-    if (kind === 'game') {
-      if (entries.length > caps.game_max_files) push(`game_max_files ${caps.game_max_files}`, base);
-      let bytes = 0;
-      for (const e of entries) {
-        bytes += e.bytes;
-        if (e.path.length > caps.game_path_max_bytes) push(`game_path_max_bytes ${caps.game_path_max_bytes}`, e.path);
+  const lines: string[] = [`dossier cap: ${label} ${err.message}`];
+  const walk = (p: string): void => {
+    let entries: string[];
+    try {
+      entries = require('node:fs').readdirSync(p);
+    } catch {
+      return;
+    }
+    for (const name of entries) {
+      const full = join(p, name);
+      let st;
+      try {
+        st = require('node:fs').statSync(full);
+      } catch {
+        continue;
       }
-      if (bytes > caps.game_max_bytes) push(`game_max_bytes ${caps.game_max_bytes}`, base);
-    } else if (kind === 'screenshots') {
-      if (entries.length > caps.screenshots.max) push(`screenshots.max ${caps.screenshots.max}`, base);
-      for (const e of entries) if (e.bytes > caps.screenshots.max_bytes) push(`screenshots.max_bytes ${caps.screenshots.max_bytes}`, e.path);
-    } else {
-      if (err.code === 'text_max_bytes') push(`text_max_bytes ${caps.text_max_bytes}`, join(dir, 'dossier.json'));
+      if (st.isDirectory()) walk(full);
+      else {
+        const bytes = st.size;
+        if (bytes > caps.text_max_bytes) lines.push(`  ${full} ${bytes} > text_max_bytes ${caps.text_max_bytes}`);
+      }
     }
   };
-  walk(label, 'game');
-  walk('screenshots', 'screenshots');
-  walk('dossier.json', 'dossier');
-  if (lines.length === 0) lines.push(String(err));
+  walk(dir);
   return lines.join('\n');
-}
-
-/** Every file under `dir` as { path, bytes }, depth-first, symlinks skipped (a symlink counts 0). */
-function readAll(dir: string): { path: string; bytes: number }[] {
-  const out: { path: string; bytes: number }[] = [];
-  const visit = (d: string) => {
-    for (const name of readdirSync(d)) {
-      const p = join(d, name);
-      const st = lstatSync(p);
-      if (st.isDirectory()) visit(p);
-      else if (st.isFile()) out.push({ path: p, bytes: st.size });
-    }
-  };
-  visit(dir);
-  return out;
 }
