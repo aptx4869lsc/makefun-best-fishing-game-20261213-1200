@@ -54,21 +54,38 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then the same for every other cap it can see. The grader
- * keeps a run's output from you, so a local run (above) is where you read this before you submit.
+ * first: a cap (`dossier cap:`) with the path it refused, then every other file over any cap, so one run prints them
+ * all instead of one per attempt.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.message}`];
-  const seen = new Set<string>();
-  const push = (cap: string, path: string) => {
-    if (seen.has(cap)) return;
-    seen.add(cap);
-    lines.push(`dossier cap: ${cap} over ${path}`);
+  const lines = [`dossier cap: ${err.message}`];
+  const walk = (d: string, rel: string) => {
+    for (const name of readdirSafe(d)) {
+      const p = join(d, name);
+      const r = rel ? `${rel}/${name}` : name;
+      const st = lstatSafe(p);
+      if (st === null) continue;
+      if (st.isDirectory()) walk(p, r);
+      else if (st.isFile()) {
+        if (r.startsWith(`${label}/`)) {
+          if (st.size > caps.game_max_bytes) lines.push(`game_max_bytes: ${r} is ${st.size} bytes`);
+          if (Buffer.byteLength(r, 'utf8') > caps.game_path_max_bytes) lines.push(`game_path_max_bytes: ${r} is ${Buffer.byteLength(r, 'utf8')} bytes`);
+        } else if (r.startsWith('screenshots/')) {
+          if (st.size > caps.screenshots.max_bytes) lines.push(`screenshots.max_bytes: ${r} is ${st.size} bytes`);
+        } else if (r === 'dossier.json') {
+          if (st.size > caps.text_max_bytes) lines.push(`text_max_bytes: dossier.json is ${st.size} bytes`);
+        }
+      }
+    }
   };
-  push(err.cap, err.path);
-  for (const [name, value] of Object.entries(caps)) {
-    if (name === 'screenshots') continue;
-    if (typeof value === 'number') push(`${name}=${value}`, err.path);
-  }
+  walk(dir, '');
   return lines.join('\n');
+}
+
+function readdirSafe(d: string): string[] {
+  try { return readdirSync(d); } catch { return []; }
+}
+
+function lstatSafe(p: string) {
+  try { return lstatSync(p); } catch { return null; }
 }

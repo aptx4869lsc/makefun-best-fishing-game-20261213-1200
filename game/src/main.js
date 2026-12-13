@@ -10,30 +10,33 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
-const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
+const shotMode = params.get('shot');
+const shotSeed = Number(params.get('seed') ?? 1);
 
-const world = createWorld(seed);
-const input = createInput(canvas);
-const render = createRenderer(canvas);
+const input = createInput();
+const world = createWorld(shotSeed);
+const renderer = createRenderer(canvas);
 
-if (shot) {
-  stageShot(world, shot, seed);
-} else if (!params.has('autoplay')) {
-  world.state = 'title';
+if (shotMode) {
+  stageShot(world, shotMode, shotSeed);
+  renderer.draw(world);
+  return;
 }
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  if (!shot) {
-    step(world, input, dt);
-    endFrame(input);
-  }
-  render.draw();
-  const status = document.getElementById('status');
-  if (status) status.textContent = `day ${world.day} money ${world.money}`;
+  const acts = 0
+    | (input.wasPressed([['Space', 'KeyC']]) ? 1 : 0)
+    | (input.isDown([['KeyR', 'ArrowUp', 'KeyW']]) ? 2 : 0)
+    | (input.wasPressed([['KeyB']]) ? 4 : 0)
+    | (input.wasPressed([['KeyU']]) ? 8 : 0)
+    | (input.wasPressed([['Enter']]) ? 16 : 0)
+    | (input.wasPressed([['KeyN']]) ? 32 : 0);
+  step(world, dt, acts);
+  renderer.draw(world);
+  endFrame(input);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

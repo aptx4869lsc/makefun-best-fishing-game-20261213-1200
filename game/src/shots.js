@@ -10,28 +10,22 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.cast = true;
-    world.hookY = 300;
-    world.hookTargetY = 300;
-    const f = world.fish[0];
-    if (f) { f.x = ROD.tipX; f.y = 320; f.state = 1; }
-    world.hooked = f || null;
-    world.biteTimer = 0.8;
+    world.hook = { x: ROD.tipX + 120, y: FIELD.waterY + 180 };
+    world.fish = [
+      { x: 500, y: 300, size: 22, color: '#7fb3d5', state: 0, vx: 30, vy: 0 },
+      { x: 900, y: 420, size: 30, color: '#d5a76a', state: 0, vx: -25, vy: 0 },
+      { x: 700, y: 520, size: 18, color: '#a7d5b3', state: 1, vx: 0, vy: 0 },
+    ];
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.time = 30;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.time = DAY_SECONDS;
-    world.log = [
-      'Day 1: caught Bluegill worth $3',
-      'Day 1: caught Perch worth $5',
-      'Day 1: caught Bass worth $9',
-      'Day 1 ended: bank $34',
-    ];
+    world.caught = 7;
+    world.dayValue = 41;
     return;
   }
 }
