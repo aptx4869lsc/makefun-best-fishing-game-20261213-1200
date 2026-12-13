@@ -10,26 +10,20 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.hook.cast = true;
-    world.hook.x = 900;
-    world.hook.y = 420;
-    world.fish = [
-      { x: 900, y: 420, kind: 2, state: 2, size: 30 },
-      { x: 500, y: 300, kind: 0, state: 0, size: 16 },
-      { x: 1180, y: 520, kind: 4, state: 0, size: 40 },
-    ];
+    world.hook.y = 400;
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.money = 86;
-    world.bait = 5;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.caught = 7;
-    world.dayEarned = 41;
-    world.money = 58;
+    world.caught = [{ value: 9 }, { value: 14 }];
     return;
   }
+}
+
+export function stepShot(world, kind, input, frames) {
+  for (let i = 0; i < frames; i++) step(world, input, STEP);
 }

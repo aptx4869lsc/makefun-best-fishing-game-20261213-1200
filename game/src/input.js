@@ -12,21 +12,18 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
+export function createInput() {
   const down = new Set();
   const pressed = new Set();
   const onKey = (e) => {
-    if (e.code === 'Tab') e.preventDefault();
-    if (e.type === 'keydown') {
-      if (!down.has(e.code)) pressed.add(e.code);
-      down.add(e.code);
-    } else {
-      down.delete(e.code);
-    }
+    const code = e.code;
+    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
+    if (!down.has(code)) pressed.add(code);
+    down.add(code);
   };
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('keyup', onKey);
-  canvas.addEventListener('mousedown', () => pressed.add('Mouse'));
+  const onUp = (e) => { down.delete(e.code); };
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onUp);
   return {
     isDown: (codes) => codes.some((c) => down.has(c)),
     wasPressed: (codes) => codes.some((c) => pressed.has(c)),
