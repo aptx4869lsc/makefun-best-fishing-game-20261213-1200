@@ -10,151 +10,191 @@ export const FISH_STATE = { IDLE: 0, BITING: 1, HOOKED: 2, ESCAPING: 3 };
 
 const FISH_KINDS = [
   { name: 'Bluegill', value: 3, color: '#7fb3d5', size: 16 },
-  { name: 'Perch', value: 5, color: '#d9b44a', size: 20 },
-  { name: 'Bass', value: 9, color: '#5a7d4a', size: 28 },
-  { name: 'Catfish', value: 14, color: '#8a6f5a', size: 38 },
-  { name: 'Gar', value: 22, color: '#6e8f7a', size: 44 },
+  { name: 'Crappie', value: 5, color: '#a9c0d6', size: 20 },
+  { name: 'Bass', value: 9, color: '#5d8a6a', size: 28 },
+  { name: 'Catfish', value: 14, color: '#8a7a5d', size: 34 },
+  { name: 'Gar', value: 22, color: '#6d7a5a', size: 40 },
+  { name: 'Sturgeon', value: 40, color: '#9aa7b0', size: 46 },
 ];
-
-const BAIT_KEYS = { worm: 'bait', cricket: 'bait2', minnow: 'bait3' };
-const ROD_KEYS = ['rod', 'rod2', 'rod3'];
 
 export function createWorld(seed) {
   const random = createRandom(seed);
-  const w = {
-    state: STATE_TITLE, time: 0, day: 1, money: START_MONEY, debt: 0,
-    rod: SHOP.rod, bait: SHOP.bait, baitKey: START_BAIT,
-    fish: [], hooked: null, line: 0, cast: false, biteTimer: 0,
-    dayWorth: 0, totalWorth: 0, log: [], random,
+  const world = {
+    state: STATE_TITLE,
+    time: 0,
+    day: 1,
+    money: START_MONEY,
+    rod: SHOP.rod,
+    bait: SHOP[START_BAIT],
+    fish: [],
+    hooked: null,
+    lineY: ROD.tipY + 40,
+    cast: false,
+    biteTimer: 0,
+    biteWindow: 0,
+    caught: [],
+    log: [],
+    dayWorth: 0,
+    totalWorth: 0,
+    message: 'Cast with Space. Reel with R.',
+    random,
   };
-  return w;
+  for (let i = 0; i < 5; i++) spawnFish(world);
+  return world;
 }
 
-export function step(w, input, dt) {
-  w.time += dt;
-  if (w.state === STATE_TITLE) {
-    if (input.anyPressed(START)) startDay(w);
+function spawnFish(world) {
+  const r = world.random;
+  const kind = FISH_KINDS[Math.floor(r() * FISH_KINDS.length)];
+  const size = kind.size + (r() - 0.5) * 6;
+  world.fish.push({
+    kind,
+    size,
+    x: 80 + r() * (FIELD.width - 160),
+    y: FIELD.waterY + 40 + r() * (FIELD.height - FIELD.waterY - 120),
+    vx: (r() - 0.5) * 40,
+    state: FISH_STATE.IDLE,
+    biteAt: 0,
+    pull: 0,
+    color: kind.color,
+  });
+}
+
+export function startDay(world) {
+  world.state = STATE_PLAY;
+  world.time = 0;
+  world.cast = false;
+  world.hooked = null;
+  world.dayWorth = 0;
+  world.caught = [];
+  world.log = [];
+  world.fish = [];
+  for (let i = 0; i < 5; i++) spawnFish(world);
+  world.message = 'Day ' + world.day + ' — cast with Space';
+}
+
+export function step(world, action) {
+  if (world.state === STATE_TITLE) {
+    if (action & ACTION_START) startDay(world);
     return;
   }
-  if (w.state === STATE_OVER) {
-    if (input.anyPressed(START) || input.anyPressed(new Set(['KeyN']))) startDay(w);
+  if (world.state === STATE_OVER) {
+    if (action & ACTION_RESTART) {
+      world.day = 1;
+      world.money = START_MONEY;
+      world.rod = SHOP.rod;
+      world.bait = SHOP[START_BAIT];
+      world.totalWorth = 0;
+      startDay(world);
+    }
     return;
   }
-  if (w.state === STATE_SHOP) {
-    if (input.wasPressed('KeyB') || input.wasPressed('Escape')) w.state = STATE_PLAY;
-    handleShop(w, input);
+  if (world.state === STATE_SHOP) {
+    if (action & ACTION_UPGRADE) buy(world);
+    if (action & ACTION_CAST) startDay(world);
     return;
   }
-  if (input.anyPressed(new Set(['KeyB']))) { w.state = STATE_SHOP; return; }
-  if (input.anyPressed(new Set(['KeyU']))) { tryUpgrade(w); return; }
-  if (!w.cast) {
-    if (input.anyPressed(new Set(['Space', 'KeyC']))) cast(w);
-  } else if (w.hooked) {
-    reel(w, input, dt);
-  } else {
-    if (input.anyPressed(new Set(['KeyR', 'ArrowUp', 'KeyW', 'Space']))) reelIn(w, dt);
+
+  world.time += STEP;
+  if (action & ACTION_CAST && !world.cast && !world.hooked) {
+    world.cast = true;
+    world.lineY = ROD.tipY + 40;
+    world.biteTimer = 0.4 + world.random() * 1.6;
+    world.message = 'Line is in. Waiting for a bite.';
   }
-  updateFish(w, dt);
-  if (w.time >= DAY_SECONDS) endDay(w);
-}
-
-function cast(w) {
-  w.cast = true;
-  w.line = 0;
-  w.biteTimer = 0.4 + w.random() * 1.6;
-  w.hooked = null;
-}
-
-function reelIn(w, dt) {
-  w.line = Math.min(1, w.line + (PLAYER.lineSpeed * dt) / 600);
-  if (w.line >= 1) { w.cast = false; w.line = 0; }
-}
-
-function reel(w, input, dt) {
-  const f = w.hooked;
-  const pull = FISH.pullBase + f.size * FISH.pullSpread / FISH.maxSize;
-  const gain = (PLAYER.lineSpeed * (input.mouse.down ? 1.6 : 1)) / 600;
-  w.line += (gain - pull * 0.012) * dt * 60 * 0.02;
-  if (w.line >= 1) catchFish(w);
-  if (w.line <= 0) { w.line = 0; w.cast = false; w.hooked = null; }
-}
-
-function catchFish(w) {
-  const f = w.hooked;
-  w.money += f.value;
-  w.dayWorth += f.value;
-  w.totalWorth += f.value;
-  w.log.unshift(`Day ${w.day}: caught ${f.name} for $${f.value}`);
-  if (w.log.length > 12) w.log.pop();
-  w.cast = false;
-  w.line = 0;
-  w.hooked = null;
-}
-
-function updateFish(w, dt) {
-  if (!w.cast) return;
-  if (!w.hooked) {
-    w.biteTimer -= dt;
-    if (w.biteTimer <= 0) {
-      const kind = FISH_KINDS[Math.floor(w.random() * FISH_KINDS.length)];
-      const size = FISH.minSize + w.random() * (FISH.maxSize - FISH.minSize);
-      w.hooked = { name: kind.name, value: kind.value, color: kind.color, size, state: FISH_STATE.BITING, timer: FISH.biteWindow };
-    }
-  } else if (w.hooked.state === FISH_STATE.BITING) {
-    w.hooked.timer -= dt;
-    if (w.hooked.timer <= 0) {
-      w.hooked.state = FISH_STATE.ESCAPING;
-      w.hooked.escape = 0;
-      w.cast = false;
-      w.line = 0;
+  if (world.cast && !world.hooked) {
+    world.lineY += FISH.lineSpeed * STEP * 0.35;
+    if (world.lineY > FIELD.height - 60) world.lineY = FIELD.height - 60;
+    world.biteTimer -= STEP;
+    if (world.biteTimer <= 0) {
+      const near = world.fish
+        .filter((f) => f.state === FISH_STATE.IDLE && Math.abs(f.x - PLAYER.x) < 220)
+        .sort((a, b) => Math.abs(a.x - PLAYER.x) - Math.abs(b.x - PLAYER.x))[0];
+      if (near) {
+        near.state = FISH_STATE.BITING;
+        world.hooked = near;
+        world.biteWindow = FISH.biteWindow / world.bait.biteMul;
+        world.message = 'BITE! Reel with R!';
+      } else {
+        world.biteTimer = 0.6 + world.random() * 1.2;
+      }
     }
   }
-}
-
-export function startDay(w) {
-  w.state = STATE_PLAY;
-  w.time = 0;
-  w.day += 1;
-  if (w.day > MAX_DAY) { w.day = 1; }
-  w.dayWorth = 0;
-  w.cast = false;
-  w.line = 0;
-  w.hooked = null;
-  w.fish = [];
-}
-
-export function endDay(w) {
-  w.debt += DOCK_FEE;
-  w.money -= DOCK_FEE;
-  w.state = STATE_OVER;
-}
-
-export function dayWorth(w) { return w.dayWorth; }
-
-export function buy(w, key) {
-  const item = SHOP[key];
-  if (!item || w.money < item.price) return false;
-  w.money -= item.price;
-  if (key === 'bait' || key === 'bait2' || key === 'bait3') {
-    w.bait = item;
-    w.baitKey = key === 'bait' ? 'worm' : key === 'bait2' ? 'cricket' : 'minnow';
-  } else {
-    w.rod = item;
-  }
-  return true;
-}
-
-function handleShop(w, input) {
-  const items = ['bait', 'bait2', 'bait3', 'rod2', 'rod3'];
-  for (let i = 0; i < items.length; i++) {
-    const y = 200 + i * 60;
-    if (input.mouse.clicked && input.mouse.x > 340 && input.mouse.x < 940 && input.mouse.y > y && input.mouse.y < y + 44) {
-      buy(w, items[i]);
+  if (world.hooked) {
+    const f = world.hooked;
+    if (action & ACTION_REEL) {
+      f.pull += STEP * 60;
+      world.lineY -= FISH.lineSpeed * STEP * (0.5 + world.rod.pullMul * 0.5);
+      if (world.lineY <= ROD.tipY + 30) {
+        world.money += f.kind.value;
+        world.dayWorth += f.kind.value;
+        world.totalWorth += f.kind.value;
+        world.caught.push(f.kind.name);
+        world.log.push('Caught ' + f.kind.name + ' for $' + f.kind.value);
+        world.message = 'Caught ' + f.kind.name + '! $' + f.kind.value;
+        f.state = FISH_STATE.IDLE;
+        f.x = 80 + world.random() * (FIELD.width - 160);
+        f.y = FIELD.height - 80;
+        world.hooked = null;
+        world.cast = false;
+        world.lineY = ROD.tipY + 40;
+      }
+    } else {
+      f.pull -= STEP * 30;
+      if (f.pull < 0) f.pull = 0;
+      world.lineY += FISH.escapeSpeed * STEP * 0.4;
+      if (world.lineY > FIELD.height - 50) {
+        world.message = f.kind.name + ' got away.';
+        f.state = FISH_STATE.ESCAPING;
+        world.hooked = null;
+        world.cast = false;
+        world.lineY = ROD.tipY + 40;
+        setTimeout(() => { f.state = FISH_STATE.IDLE; }, 600);
+      }
+    }
+    world.biteWindow -= STEP;
+    if (world.biteWindow <= 0 && world.hooked) {
+      world.message = 'Too slow — ' + f.kind.name + ' spat the hook.';
+      f.state = FISH_STATE.ESCAPING;
+      world.hooked = null;
+      world.cast = false;
+      world.lineY = ROD.tipY + 40;
+      setTimeout(() => { f.state = FISH_STATE.IDLE; }, 600);
     }
   }
+
+  for (const f of world.fish) {
+    if (f.state === FISH_STATE.IDLE || f.state === FISH_STATE.BITING) {
+      f.x += f.vx * STEP;
+      if (f.x < 60 || f.x > FIELD.width - 60) f.vx *= -1;
+    }
+  }
+
+  if (world.time >= DAY_SECONDS) {
+    world.state = STATE_SHOP;
+    world.money -= DOCK_FEE;
+    world.message = 'Day ' + world.day + ' worth $' + world.dayWorth + '. Dock fee $' + DOCK_FEE + '. Shop with U, next day with Space.';
+  }
 }
 
-function tryUpgrade(w) {
-  const next = ROD_KEYS[Math.min(ROD_KEYS.indexOf(w.rod === SHOP.bait ? 'rod' : w.rod === SHOP.bait2 ? 'rod' : w.rod === SHOP.bait3 ? 'rod' : 'rod') + 1)];
-  if (next) buy(w, next);
+export function buy(world) {
+  const next = world.rod === SHOP.rod ? SHOP.rod2 : world.rod === SHOP.rod2 ? SHOP.rod3 : null;
+  if (next && world.money >= next.price) {
+    world.money -= next.price;
+    world.rod = next;
+    world.message = 'Bought ' + next.name + '.';
+    return;
+  }
+  const nb = world.bait === SHOP.bait ? SHOP.bait2 : world.bait === SHOP.bait2 ? SHOP.bait3 : null;
+  if (nb && world.money >= nb.price) {
+    world.money -= nb.price;
+    world.bait = nb;
+    world.message = 'Bought ' + nb.name + '.';
+    return;
+  }
+  world.message = 'Nothing left to buy.';
+}
+
+export function dayWorth(world) {
+  return world.dayWorth;
 }

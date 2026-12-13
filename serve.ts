@@ -17,17 +17,16 @@ const types: Record<string, string> = {
   '.svg': 'image/svg+xml',
 };
 
-const server = createServer((req, res) => {
-  const urlPath = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
-  const rel = normalize(urlPath).replace(/^([/\\])+/, '');
-  const abs = join(root, rel);
-  if (!abs.startsWith(root + sep) && abs !== root) { res.writeHead(403); res.end(); return; }
-  statSync(abs);
-  const type = types[extname(abs)] ?? 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': type });
-  createReadStream(abs).pipe(res);
-});
-
-server.listen(port, () => {
-  console.log(`Serving ${root} at http://localhost:${port}`);
+createServer((req, res) => {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  let path = normalize(join(root, decodeURIComponent(url.pathname)));
+  if (!path.startsWith(root + sep) && path !== root) {
+    res.writeHead(403).end('forbidden');
+    return;
+  }
+  createReadStream(path).on('error', () => {
+    res.writeHead(404).end('not found');
+  }).pipe(res);
+}).listen(port, () => {
+  console.log('Reel Debt serving game/ at http://localhost:' + port);
 });

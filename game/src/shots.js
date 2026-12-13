@@ -10,19 +10,20 @@ export function stageShot(world, kind) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.cast = true;
-    world.line = 0.4;
-    world.hooked = { name: 'Bass', value: 9, color: '#5a7d4a', size: 28, state: 1, timer: 0.5 };
+    world.lineY = 260;
+    world.hooked = null;
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.money = 80;
+    world.dayWorth = 34;
+    world.money = 41;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.dayWorth = 47;
-    world.debt = 18;
+    world.totalWorth = 128;
+    world.day = 4;
     return;
   }
 }

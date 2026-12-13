@@ -12,38 +12,51 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
-  const keys = new Set();
-  const pressed = new Set();
-  const onKeyDown = (e) => {
-    if (e.repeat) return;
-    keys.add(e.code);
-    pressed.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
-  };
-  const onKeyUp = (e) => keys.delete(e.code);
-  const onClick = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
-    const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
-    mouse.x = x; mouse.y = y; mouse.down = true; mouse.clicked = true;
-  };
-  const onMove = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    mouse.x = ((e.clientX - rect.left) / rect.width) * canvas.width;
-    mouse.y = ((e.clientY - rect.top) / rect.height) * canvas.height;
-  };
-  const mouse = { x: 640, y: 360, down: false, clicked: false };
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  canvas.addEventListener('mousedown', onClick);
-  canvas.addEventListener('mousemove', onMove);
-  window.addEventListener('mouseup', () => { mouse.down = false; });
+let down = 0;
+const pressed = new Set();
+
+function onKey(e) {
+  const code = e.code;
+  if (code === 'Space' || code === 'Enter') e.preventDefault();
+  if (e.type === 'keydown' && !e.repeat) pressed.add(code);
+  if (CAST.has(code)) down |= ACTION_CAST;
+  if (REEL.has(code)) down |= ACTION_REEL;
+  if (SHOP.has(code)) down |= ACTION_SHOP;
+  if (UPGRADE.has(code)) down |= ACTION_UPGRADE;
+  if (START.has(code)) down |= ACTION_START;
+  if (RESTART.has(code)) down |= ACTION_RESTART;
+}
+
+function onKeyUp(e) {
+  const code = e.code;
+  if (CAST.has(code)) down &= ~ACTION_CAST;
+  if (REEL.has(code)) down &= ~ACTION_REEL;
+  if (SHOP.has(code)) down &= ~ACTION_SHOP;
+  if (UPGRADE.has(code)) down &= ~ACTION_UPGRADE;
+  if (START.has(code)) down &= ~ACTION_START;
+  if (RESTART.has(code)) down &= ~ACTION_RESTART;
+}
+
+export function createInput(target) {
+  target.addEventListener('keydown', onKey);
+  target.addEventListener('keyup', onKeyUp);
   return {
-    mouse,
-    isDown(code) { return keys.has(code); },
-    wasPressed(code) { return pressed.has(code); },
-    anyPressed(set) { for (const c of set) if (pressed.has(c)) return true; return false; },
-    endFrame() { pressed.clear(); mouse.clicked = false; },
+    poll() {
+      const p = down | Array.from(pressed).reduce((a, c) => {
+        if (CAST.has(c)) a |= ACTION_CAST;
+        if (REEL.has(c)) a |= ACTION_REEL;
+        if (SHOP.has(c)) a |= ACTION_SHOP;
+        if (UPGRADE.has(c)) a |= ACTION_UPGRADE;
+        if (START.has(c)) a |= ACTION_START;
+        if (RESTART.has(c)) a |= ACTION_RESTART;
+        return a;
+      }, 0);
+      pressed.clear();
+      return p;
+    },
+    dispose() {
+      target.removeEventListener('keydown', onKey);
+      target.removeEventListener('keyup', onKeyUp);
+    },
   };
 }
