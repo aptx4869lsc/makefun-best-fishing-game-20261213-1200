@@ -54,43 +54,21 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap, then every path over the
- * path cap, then every count over its cap. Reads each file once, so it is safe to run on a big tree.
+ * first: a cap (`dossier cap:`) with the path it is over, then the file's size and the cap, then the fix.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [];
-  const push = (line: string) => lines.push(line);
-  push(`dossier cap: ${err.message}`);
-
-  const walk = (d: string, rel: string) => {
-    const entries = readdirSync(d, { withFileTypes: true });
-    for (const e of entries) {
-      const childRel = rel ? `${rel}/${e.name}` : e.name;
-      const child = join(d, e.name);
-      if (e.isDirectory()) walk(child, childRel);
-      else if (e.isFile()) {
-        const size = lstatSync(child).size;
-        if (size > caps.text_max_bytes) push(`${label} file too big: ${childRel} (${size} > ${caps.text_max_bytes})`);
+  const lines: string[] = [`${label}: ${err.message}`];
+  const walk = (d: string, rel: string): void => {
+    for (const name of readDir(d)) {
+      const p = join(d, name);
+      const r = rel ? `${rel}/${name}` : name;
+      const st = lstatSync(p);
+      if (st.isDirectory()) walk(p, r);
+      else if (st.size > caps.text_max_bytes) {
+        lines.push(`dossier cap: ${r} is ${st.size} bytes, over text_max_bytes ${caps.text_max_bytes}; split it`);
       }
     }
   };
-
-  try { walk(join(dir, label), ''); } catch { /* ignore */ }
-
-  const shotsDir = join(dir, 'screenshots');
-  if (existsSync(shotsDir)) {
-    try {
-      const shots = readdirSync(shotsDir, { withFileTypes: true });
-      const files = shots.filter((e) => e.isFile());
-      if (files.length > caps.screenshots.max) {
-        push(`screenshots: too many (${files.length} > ${caps.screenshots.max})`);
-      }
-      for (const e of files) {
-        const size = lstatSync(join(shotsDir, e.name)).size;
-        if (size > caps.screenshots.max_bytes) push(`screenshot too big: ${e.name} (${size} > ${caps.screenshots.max_bytes})`);
-      }
-    } catch { /* ignore */ }
-  }
-
+  walk(dir, '');
   return lines.join('\n');
 }

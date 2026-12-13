@@ -11,22 +11,27 @@ export function stageShot(world, kind, seed) {
     world.time = 12;
     world.cast = true;
     world.hook.inWater = true;
-    world.hook.x = 640;
-    world.hook.y = 400;
-    world.fish = [{
-      kind: { name: 'Bass', value: 9, color: '#5a8f5a', size: 28 },
-      x: 640, y: 420, vx: 0, state: 2, biteTimer: 0, size: 28,
-    }];
+    world.hook.x = ROD.tipX + 30;
+    world.hook.y = 300;
+    world.biteFish = world.fish[0];
+    world.biteFish.state = 1;
+    world.biteFish.x = world.hook.x;
+    world.biteFish.y = world.hook.y;
+    world.message = 'Guadalupe Bass on the line — reel!';
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.dayWorth = 47;
+    world.money = 80;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.totalWorth = 312;
+    world.day = 3;
+    world.caught = [{ name: 'Alligator Gar', value: 40 }, { name: 'Channel Cat', value: 14 }];
+    world.money = 54;
+    world.debt = 31;
+    world.message = 'Day 3 — caught 2 fish, $54, still owe $31';
     return;
   }
 }

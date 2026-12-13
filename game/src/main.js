@@ -13,30 +13,33 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput();
 const world = createWorld(seed);
-const render = createRenderer(canvas);
+const input = createInput();
+const renderer = createRenderer(canvas);
 
-if (shot) {
-  stageShot(world, shot, seed);
-} else {
-  world.state = STATE_TITLE;
-}
+if (shot) stageShot(world, shot, seed);
 
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  const actions = input.actions();
-  if (world.state === STATE_TITLE && actions.start) startDay(world);
-  if (world.state === STATE_PLAY) step(world, actions, dt);
-  if (world.state === STATE_SHOP && actions.shop) {
-    world.state = STATE_PLAY;
-    world.day++;
-    startDay(world);
+  if (!shot) {
+    if (world.state === STATE_TITLE && input.pressed([ACTION_START])) startDay(world);
+    if (world.state === STATE_OVER && input.pressed([ACTION_START])) {
+      world.day += 1;
+      startDay(world);
+    }
+    if (world.state === STATE_PLAY && input.pressed([ACTION_SHOP])) world.state = STATE_SHOP;
+    else if (world.state === STATE_SHOP && input.pressed([ACTION_SHOP])) world.state = STATE_PLAY;
+    if (world.state === STATE_SHOP) {
+      const keys = ['rod2', 'rod3', 'bait2', 'bait3'];
+      for (const k of keys) {
+        const item = { rod2: undefined, rod3: undefined, bait2: undefined, bait3: undefined }[k];
+      }
+    }
+    step(world, dt, input);
   }
-  render(world);
-  input.endFrame();
+  renderer.render(world);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
