@@ -18,26 +18,33 @@ export function createInput() {
   const onKeyDown = (e) => {
     if (!e.repeat) pressed.add(e.code);
     down.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   };
   const onKeyUp = (e) => down.delete(e.code);
-  const onBlur = () => { down.clear(); };
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
-  addEventListener('blur', onBlur);
+  const onBlur = () => down.clear();
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+  const mouse = { x: 0, y: 0, down: false };
+  const onMouseMove = (e) => { mouse.x = e.clientX; mouse.y = e.clientY; };
+  const onMouseDown = (e) => { mouse.down = true; pressed.add('MouseLeft'); };
+  const onMouseUp = () => { mouse.down = false; };
+  canvasMouse();
+  function canvasMouse() {
+    const c = document.getElementById('game');
+    c.addEventListener('mousemove', onMouseMove);
+    c.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mouseup', onMouseUp);
+  }
   return {
-    down: (code) => down.has(code),
-    pressed: (code) => pressed.has(code),
+    down, pressed, mouse,
+    isDown: (codes) => codes.some((c) => down.has(c)),
+    wasPressed: (codes) => codes.some((c) => pressed.has(c)),
     endFrame: () => pressed.clear(),
   };
 }
 
-export function actionOf(input, code) {
-  if (CAST.has(code) && input.pressed(code)) return ACTION_CAST;
-  if (REEL.has(code) && input.down(code)) return ACTION_REEL;
-  if (SHOP.has(code) && input.pressed(code)) return ACTION_SHOP;
-  if (UPGRADE.has(code) && input.pressed(code)) return ACTION_UPGRADE;
-  if (START.has(code) && input.pressed(code)) return ACTION_START;
-  if (RESTART.has(code) && input.pressed(code)) return ACTION_RESTART;
-  return 0;
+export function actionOf(input, map) {
+  if (input.wasPressed(map)) return true;
+  return false;
 }

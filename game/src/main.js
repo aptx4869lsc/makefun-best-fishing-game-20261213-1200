@@ -1,4 +1,4 @@
-import { createInput, actionOf, ACTION_CAST, ACTION_REEL, ACTION_SHOP, ACTION_UPGRADE, ACTION_START, ACTION_RESTART, endFrame } from './input.js';
+import { createInput, ACTION_CAST, ACTION_REEL, ACTION_SHOP, ACTION_UPGRADE, ACTION_START, ACTION_RESTART, endFrame } from './input.js';
 import { createRenderer } from './render.js';
 import { createWorld, STATE_PLAY, STATE_SHOP, STATE_OVER, STATE_TITLE, step, startDay, buy, dayWorth, nextDay } from './world.js';
 import { stageShot } from './shots.js';
@@ -27,42 +27,38 @@ let last = performance.now();
 let acc = 0;
 
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.25);
+  const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   acc += dt;
   while (acc >= STEP) {
-    update(STEP);
+    update();
     acc -= STEP;
   }
-  render.draw(world);
+  render.draw(world, input);
   requestAnimationFrame(frame);
 }
 
-function update(dt) {
+function update() {
   if (world.state === STATE_TITLE) {
-    if (actionOf(input, 'Enter') & ACTION_START) startDay(world);
+    if (input.wasPressed([ACTION_START])) startDay(world);
     endFrame(input);
     return;
   }
   if (world.state === STATE_OVER) {
-    if (actionOf(input, 'KeyN') & ACTION_RESTART) {
-      world.state = STATE_TITLE;
-      world.day = 1;
-      world.money = 20;
-    }
+    if (input.wasPressed([ACTION_RESTART])) startDay(world);
     endFrame(input);
     return;
   }
   if (world.state === STATE_SHOP) {
-    if (actionOf(input, 'KeyB') & ACTION_SHOP) world.state = STATE_PLAY;
-    if (actionOf(input, 'KeyU') & ACTION_UPGRADE) buy(world, 'rod2');
+    if (input.wasPressed([ACTION_SHOP])) { world.state = STATE_PLAY; }
+    if (input.wasPressed([ACTION_UPGRADE])) buy(world, 'rod3');
     endFrame(input);
     return;
   }
-
-  const cast = !!(actionOf(input, 'Space') & ACTION_CAST);
-  const reel = !!(actionOf(input, 'KeyR') & ACTION_REEL);
-  step(world, dt, cast, reel);
+  if (input.wasPressed([ACTION_CAST])) world.cast = true;
+  if (input.wasPressed([ACTION_REEL])) world.reeling = true;
+  if (input.wasPressed([ACTION_SHOP])) world.state = STATE_SHOP;
+  step(world, STEP);
   endFrame(input);
 }
 
