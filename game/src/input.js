@@ -10,26 +10,36 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyP']);
+const RESTART = new Set(['KeyN']);
 
-export function createInput(target) {
-  const state = { actions: 0, down: new Set() };
+export function createInput() {
+  const pressed = new Set();
+  const once = new Set();
   const onKeyDown = (e) => {
-    if (CAST.has(e.code)) state.actions |= ACTION_CAST;
-    if (REEL.has(e.code)) state.actions |= ACTION_REEL;
-    if (SHOP.has(e.code)) state.actions |= ACTION_SHOP;
-    if (UPGRADE.has(e.code)) state.actions |= ACTION_UPGRADE;
-    if (START.has(e.code)) state.actions |= ACTION_START;
-    if (RESTART.has(e.code)) state.actions |= ACTION_RESTART;
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
-    state.down.add(e.code);
+    if (e.repeat) return;
+    pressed.add(e.code);
+    once.add(e.code);
+    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
   };
-  const onKeyUp = (e) => { state.down.delete(e.code); };
-  target.addEventListener('keydown', onKeyDown);
-  target.addEventListener('keyup', onKeyUp);
+  const onKeyUp = (e) => pressed.delete(e.code);
+  addEventListener('keydown', onKeyDown);
+  addEventListener('keyup', onKeyUp);
   return {
-    state,
-    endFrame() { state.actions = 0; },
-    dispose() { target.removeEventListener('keydown', onKeyDown); target.removeEventListener('keyup', onKeyUp); },
+    down(code) { return pressed.has(code); },
+    pressedActions() {
+      const a = ACTION_CAST | ACTION_REEL | ACTION_SHOP | ACTION_UPGRADE | ACTION_START | ACTION_RESTART;
+      let out = 0;
+      if (CAST.has(...[...once])) out |= ACTION_CAST;
+      for (const code of once) {
+        if (CAST.has(code)) out |= ACTION_CAST;
+        if (REEL.has(code)) out |= ACTION_REEL;
+        if (SHOP.has(code)) out |= ACTION_SHOP;
+        if (UPGRADE.has(code)) out |= ACTION_UPGRADE;
+        if (START.has(code)) out |= ACTION_START;
+        if (RESTART.has(code)) out |= ACTION_RESTART;
+      }
+      once.clear();
+      return out;
+    },
   };
 }

@@ -18,20 +18,21 @@ const types: Record<string, string> = {
 };
 
 createServer((req, res) => {
-  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
-  let rel = decodeURIComponent(url.pathname);
-  if (rel === '/') rel = '/index.html';
-  const abs = normalize(join(root, rel));
-  if (!abs.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
+  const url = decodeURIComponent(req.url ?? '/');
+  const rel = normalize(url.replace(/^\/+/, ''));
+  const path = join(root, rel);
+  if (!path.startsWith(root + sep) && path !== root) {
+    res.writeHead(403).end('forbidden');
+    return;
+  }
   try {
-    const st = statSync(abs);
-    if (!st.isFile()) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'Content-Type': types[extname(abs)] ?? 'application/octet-stream' });
-    createReadStream(abs).pipe(res);
+    const stat = statSync(path);
+    if (!stat.isFile()) { res.writeHead(404).end('not found'); return; }
+    res.writeHead(200, { 'Content-Type': types[extname(path)] ?? 'application/octet-stream' });
+    createReadStream(path).pipe(res);
   } catch {
-    res.writeHead(404);
-    res.end();
+    res.writeHead(404).end('not found');
   }
 }).listen(port, () => {
-  console.log(`Reel Debt running at http://localhost:${port}`);
+  console.log(`Reel Debt serving on http://localhost:${port}`);
 });
