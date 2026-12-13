@@ -13,25 +13,32 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput() {
-  const down = new Set();
+  const held = new Set();
   const pressed = new Set();
-  const onKey = (e) => {
+  const onKeyDown = (e) => {
     if (e.repeat) return;
-    down.add(e.code);
+    held.add(e.code);
     pressed.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
+    if (CAST.has(e.code) || REEL.has(e.code) || START.has(e.code)) e.preventDefault();
   };
-  const onUp = (e) => { down.delete(e.code); };
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onUp);
+  const onKeyUp = (e) => held.delete(e.code);
+  const onBlur = () => held.clear();
+  addEventListener('keydown', onKeyDown);
+  addEventListener('keyup', onKeyUp);
+  addEventListener('blur', onBlur);
   return {
-    isDown: (code) => down.has(code),
+    held: (code) => held.has(code),
     pressed: (code) => pressed.has(code),
-    endFrame: () => pressed.clear(),
+    endFrame() { pressed.clear(); },
+    dispose() {
+      removeEventListener('keydown', onKeyDown);
+      removeEventListener('keyup', onKeyUp);
+      removeEventListener('blur', onBlur);
+    },
   };
 }
 
-export function actionFor(code) {
+export function actionOf(code) {
   if (CAST.has(code)) return ACTION_CAST;
   if (REEL.has(code)) return ACTION_REEL;
   if (SHOP.has(code)) return ACTION_SHOP;
