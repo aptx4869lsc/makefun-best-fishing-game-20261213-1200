@@ -12,36 +12,38 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput() {
+export function createInput(canvas) {
   const down = new Set();
   const pressed = new Set();
-  const onKeyDown = (e) => {
+  const onKey = (e) => {
     if (e.repeat) return;
+    if (!down.has(e.code)) pressed.add(e.code);
     down.add(e.code);
-    pressed.add(e.code);
     if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
   };
-  const onKeyUp = (e) => down.delete(e.code);
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
+  const onKeyUp = (e) => { down.delete(e.code); };
+  const onMouseDown = () => { pressed.add('Mouse0'); down.add('Mouse0'); };
+  const onMouseUp = () => { down.delete('Mouse0'); };
+  canvas.addEventListener('keydown', onKey);
+  canvas.addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('mousedown', onMouseDown);
+  canvas.addEventListener('mouseup', onMouseUp);
+  canvas.tabIndex = 0;
+  canvas.focus();
   return {
-    isDown: (code) => down.has(code),
-    isPressed: (code) => pressed.has(code),
-    actions() {
-      let a = 0;
-      if (CAST.has(...[...pressed])) a |= ACTION_CAST;
-      for (const c of pressed) if (CAST.has(c)) a |= ACTION_CAST;
-      for (const c of pressed) if (REEL.has(c)) a |= ACTION_REEL;
-      for (const c of pressed) if (SHOP.has(c)) a |= ACTION_SHOP;
-      for (const c of pressed) if (UPGRADE.has(c)) a |= ACTION_UPGRADE;
-      for (const c of pressed) if (START.has(c)) a |= ACTION_START;
-      for (const c of pressed) if (RESTART.has(c)) a |= ACTION_RESTART;
-      return a;
+    held(action) {
+      if (action === ACTION_CAST) return down.has('Space') || down.has('KeyC') || down.has('Mouse0');
+      if (action === ACTION_REEL) return down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW');
+      return false;
+    },
+    pressed(action) {
+      if (action === ACTION_CAST) return pressed.has('Space') || pressed.has('KeyC') || pressed.has('Mouse0');
+      if (action === ACTION_SHOP) return pressed.has('KeyB');
+      if (action === ACTION_UPGRADE) return pressed.has('KeyU');
+      if (action === ACTION_START) return pressed.has('Enter');
+      if (action === ACTION_RESTART) return pressed.has('KeyN');
+      return false;
     },
     endFrame() { pressed.clear(); },
   };
-}
-
-export function endFrame(input) {
-  input.endFrame();
 }

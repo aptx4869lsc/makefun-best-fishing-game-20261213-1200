@@ -14,31 +14,20 @@ const types: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.svg': 'image/svg+xml',
 };
 
-const server = createServer((req, res) => {
-  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
-  let path = normalize(join(root, url.pathname));
-  if (!path.startsWith(root + sep) && path !== root) {
-    res.writeHead(403).end('Forbidden');
+createServer((req, res) => {
+  const url = normalize(join(root, decodeURIComponent(req.url ?? '/')));
+  if (!url.startsWith(root + sep) && url !== root) {
+    res.writeHead(403).end('forbidden');
     return;
   }
-  if (path.endsWith('/')) path = join(path, 'index.html');
-  try {
-    const st = statSync(path);
-    if (st.isDirectory()) {
-      res.writeHead(403).end('Forbidden');
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': types[extname(path)] ?? 'application/octet-stream' });
-    createReadStream(path).pipe(res);
-  } catch {
-    res.writeHead(404).end('Not found');
-  }
-});
-
-server.listen(port, () => {
-  console.log(`Serving ${root} at http://localhost:${port}`);
+  createReadStream(url).on('open', () => {
+    res.writeHead(200, { 'Content-Type': types[extname(url)] ?? 'application/octet-stream' });
+    createReadStream(url).pipe(res);
+  }).on('error', () => {
+    res.writeHead(404).end('not found');
+  });
+}).listen(port, () => {
+  console.log(`Reel Debt running at http://localhost:${port}`);
 });
