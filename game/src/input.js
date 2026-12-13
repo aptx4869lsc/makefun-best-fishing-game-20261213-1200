@@ -13,20 +13,22 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput() {
-  const down = new Set();
   const pressed = new Set();
-  const onKey = (e) => {
+  const held = new Set();
+  const onKeyDown = (e) => {
     if (e.repeat) return;
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-    down.add(e.code);
     pressed.add(e.code);
+    held.add(e.code);
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   };
-  const onKeyUp = (e) => down.delete(e.code);
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onKeyUp);
+  const onKeyUp = (e) => { held.delete(e.code); };
+  const onBlur = () => { held.clear(); };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
   return {
-    isDown: (code) => down.has(code),
-    wasPressed: (code) => pressed.has(code),
+    down(code) { return held.has(code); },
+    pressed(code) { return pressed.has(code); },
     endFrame() { pressed.clear(); },
   };
 }

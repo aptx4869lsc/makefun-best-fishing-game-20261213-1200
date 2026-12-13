@@ -20,18 +20,19 @@ const render = createRenderer(canvas);
 if (shot) stageShot(world, shot, seed);
 
 let last = performance.now();
-let acc = 0;
-
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    step(world, input, STEP);
-    endFrame(input);
-    acc -= STEP;
+  if (world.state === STATE_PLAY) step(world, input, dt);
+  if (input.pressed('Space') || input.pressed('KeyC')) {
+    if (world.state === STATE_TITLE) startDay(world);
+    else if (world.state === STATE_PLAY && !world.cast) { world.cast = true; world.hook.x = ROD.tipX; world.hook.y = ROD.tipY + 40; }
   }
+  if (input.pressed('KeyB') && world.state === STATE_PLAY) world.state = STATE_SHOP;
+  if (input.pressed('KeyU') && world.state === STATE_SHOP) world.state = STATE_PLAY;
+  if (input.pressed('Enter') && world.state === STATE_OVER) nextDay(world);
   render(world);
+  endFrame(input);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -12,18 +12,23 @@ const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
 };
 
 const server = createServer((req, res) => {
-  const urlPath = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
-  const rel = normalize(urlPath).replace(/^([/\\])+/, '');
-  const abs = join(root, rel);
-  if (!abs.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
-  statSync(abs);
-  res.writeHead(200, { 'Content-Type': types[extname(abs)] ?? 'application/octet-stream' });
-  createReadStream(abs).pipe(res);
+  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
+  let path = decodeURIComponent(url.pathname);
+  if (path === '/') path = '/index.html';
+  const file = normalize(join(root, path));
+  if (!file.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
+  try {
+    const stat = statSync(file);
+    if (!stat.isFile()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
+    createReadStream(file).pipe(res);
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
 });
 
-server.listen(port, () => console.log(`http://localhost:${port}`));
+server.listen(port, () => console.log(`Serving ${root} at http://localhost:${port}`));
