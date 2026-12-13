@@ -15,21 +15,36 @@ const seed = Number(params.get('seed') ?? 1);
 
 const input = createInput(window);
 const world = createWorld(seed);
-const renderer = createRenderer(canvas);
+const render = createRenderer(canvas);
 
-if (shot) stageShot(world, shot, seed);
+if (shot) {
+  stageShot(world, shot, seed);
+  render.draw(world, input);
+  return;
+}
 
 let last = performance.now();
+let acc = 0;
+
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  for (let i = 0; i < Math.ceil(dt / STEP); i++) {
-    step(world, input.actions());
+  acc += dt;
+  while (acc >= STEP) {
+    step(world, input, STEP);
     input.endFrame();
+    acc -= STEP;
   }
-  renderer.draw(world, world.hookY);
-  document.getElementById('status').textContent =
-    world.state === STATE_PLAY ? `day ${world.day} money ${world.money} caught ${world.caught}` : world.state;
+  render.draw(world, input);
   requestAnimationFrame(frame);
 }
+
+if (world.state === STATE_TITLE) {
+  if (input.hit(ACTION_START)) startDay(world);
+} else if (world.state === STATE_OVER) {
+  if (input.hit(ACTION_RESTART)) { world.state = STATE_TITLE; }
+} else if (world.state === STATE_SHOP) {
+  if (input.hit(ACTION_SHOP)) { world.state = STATE_PLAY; }
+}
+
 requestAnimationFrame(frame);

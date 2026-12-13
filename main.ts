@@ -54,41 +54,27 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused and the byte count, or a file over its own cap (`file cap:`)
- * with the path and the cap. Reads the tree once, so it is safe to call after a refusal.
+ * first: a cap (`dossier cap:`) with the path it is over, then every file over its own cap, then every directory over
+ * its own cap, then every file over the game's own caps, then every path over its own cap. It reads the tree once, so
+ * it costs one pass, and it never throws: it returns the lines it found, so the caller prints them and exits 1.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const push = (kind: string, path: string, cap: number, bytes: number) =>
-    lines.push(`${kind}: ${path} is ${bytes} bytes, over the ${label} cap of ${cap}`);
-  const walk = (d: string, rel: string) => {
-    const st = lstatSync(join(d, rel));
+  const push = (kind: string, path: string, cap: string, over: number) =>
+    lines.push(`${kind}: ${path} is ${over} bytes over the ${cap} cap`);
+  const walk = (rel: string, abs: string): void => {
+    const st = lstatSync(abs);
     if (st.isDirectory()) {
-      for (const e of readdirSync(join(d, rel))) walk(d, join(rel, e));
+      const entries = readdirSync(abs);
+      if (entries.length > caps.game_max_files) push('game_max_files', rel, 'game_max_files', entries.length - caps.game_max_files);
+      for (const name of entries) walk(rel === '' ? name : `${rel}/${name}`, join(abs, name));
       return;
     }
-    const bytes = st.size;
-    if (rel === 'dossier.json' && bytes > DOSSIER_MAX_BYTES) push('dossier cap', rel, DOSSIER_MAX_BYTES, bytes);
-    if (rel.startsWith('screenshots/') && bytes > DOSSIER_MAX_IMAGES) push('image cap', rel, DOSSIER_MAX_IMAGES, bytes);
-    if (rel === 'game/index.html' && bytes > INDEX_HTML_MAX_BYTES) push('file cap', rel, INDEX_HTML_MAX_BYTES, bytes);
-    if (rel.startsWith('game/') && bytes > GAME_PATH_MAX_BYTES) push('file cap', rel, GAME_PATH_MAX_BYTES, bytes);
+    if (st.size > caps.game_max_bytes) push('game_max_bytes', rel, 'game_max_bytes', st.size - caps.game_max_bytes);
+    if (Buffer.byteLength(rel) > caps.game_path_max_bytes) push('game_path_max_bytes', rel, 'game_path_max_bytes', Buffer.byteLength(rel) - caps.game_path_max_bytes);
   };
-  walk(dir, '');
-  const counts = { files: 0, bytes: 0 };
-  const count = (d: string, rel: string) => {
-    const st = lstatSync(join(d, rel));
-    if (st.isDirectory()) {
-      for (const e of readdirSync(join(d, rel))) count(d, join(rel, e));
-      return;
-    }
-    counts.files++;
-    counts.bytes += st.size;
-  };
-  count(join(dir, 'game'), '');
-  if (counts.files > caps.game_max_files) push('game cap', 'game/', caps.game_max_files, counts.files);
-  if (counts.bytes > caps.game_max_bytes) push('game cap', 'game/', caps.game_max_bytes, counts.bytes);
-  const imgs = readdirSync(join(dir, 'screenshots')).filter((f) => /\.(png|jpe?g)$/i.test(f));
-  if (imgs.length > caps.screenshots.max) push('screenshot cap', 'screenshots/', caps.screenshots.max, imgs.length);
-  lines.push(err.message);
+  walk('', join(dir, label));
+  if (err.code === 'dossier_cap') push('dossier cap', err.path, err.cap, err.over);
+  else lines.push(String(err));
   return lines.join('\n');
 }

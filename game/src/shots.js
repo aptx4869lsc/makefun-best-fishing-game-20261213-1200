@@ -10,22 +10,29 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.cast = true;
+    world.hookX = 700;
     world.hookY = 300;
     world.fish = [
-      { kind: { name: 'Bass', color: '#4f7a5a' }, size: 28, x: 640, y: 320, vx: 0, state: 1, biteT: 0.8, pull: 0, value: 9 },
-      { kind: { name: 'Perch', color: '#d9a441' }, size: 20, x: 500, y: 420, vx: 20, state: 0, biteT: 0, pull: 0, value: 5 },
+      { name: 'Bluegill', value: 3, color: '#7fb3d5', size: 16, x: 680, y: 290, state: 1, vx: 0, vy: 0 },
+      { name: 'Bass', value: 8, color: '#5a7a3a', size: 28, x: 900, y: 400, state: 0, vx: 0, vy: 0 },
     ];
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.dayWorth = 34;
+    world.money = 85;
+    world.shopItems = [
+      { name: 'Tackle Rod', price: 40, key: '1' },
+      { name: 'Crickets', price: 12, key: '2' },
+      { name: 'Lake Map', price: 30, key: '3' },
+    ];
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
     world.caught = 7;
-    world.total = 61;
+    world.earned = 54;
+    world.money = 74;
     return;
   }
 }

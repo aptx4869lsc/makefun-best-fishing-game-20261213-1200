@@ -15,25 +15,35 @@ const RESTART = new Set(['KeyN']);
 export function createInput(target) {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e, isDown) => {
-    const code = e.code;
-    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
-    if (isDown && !down.has(code)) pressed.add(code);
-    if (isDown) down.add(code); else down.delete(code);
+  const onKey = (e) => {
+    if (e.repeat) return;
+    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
+    if (!down.has(e.code)) pressed.add(e.code);
+    down.add(e.code);
   };
-  target.addEventListener('keydown', (e) => onKey(e, true));
-  target.addEventListener('keyup', (e) => onKey(e, false));
+  const onKeyUp = (e) => down.delete(e.code);
+  target.addEventListener('keydown', onKey);
+  target.addEventListener('keyup', onKeyUp);
   return {
-    actions() {
-      const a = down;
-      return {
-        cast: [...pressed].some((c) => CAST.has(c)) || down.has('Space'),
-        reel: [...REEL].some((c) => down.has(c)),
-        shop: [...pressed].some((c) => SHOP.has(c)),
-        upgrade: [...pressed].some((c) => UPGRADE.has(c)),
-        start: [...pressed].some((c) => START.has(c)),
-        restart: [...pressed].some((c) => RESTART.has(c)),
-      };
+    down: (action) => {
+      if (action === ACTION_CAST) return CAST;
+      if (action === ACTION_REEL) return REEL;
+      if (action === ACTION_SHOP) return SHOP;
+      if (action === ACTION_UPGRADE) return UPGRADE;
+      if (action === ACTION_START) return START;
+      if (action === ACTION_RESTART) return RESTART;
+      return new Set();
+    },
+    hit(action) {
+      const keys = this.down(action);
+      let any = false;
+      for (const k of keys) if (pressed.has(k)) any = true;
+      return any;
+    },
+    held(action) {
+      const keys = this.down(action);
+      for (const k of keys) if (down.has(k)) return true;
+      return false;
     },
     endFrame() { pressed.clear(); },
   };
