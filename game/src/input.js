@@ -12,21 +12,14 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(target) {
-  const down = new Set();
-  const pressed = new Set();
-  const onKeyDown = (e) => {
-    if (e.repeat) return;
-    down.add(e.code);
-    pressed.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code)) e.preventDefault();
+export function createInput(canvas) {
+  const input = { actions: 0, pointerDown: false };
+  const map = { cast: CAST, reel: REEL, shop: SHOP, upgrade: UPGRADE, start: START, restart: RESTART };
+  input.onKeyDown = (e) => {
+    for (const [name, keys] of Object.entries(map)) {
+      if (keys.has(e.code)) input.actions |= Object.values({ cast: ACTION_CAST, reel: ACTION_REEL, shop: ACTION_SHOP, upgrade: ACTION_UPGRADE, start: ACTION_START, restart: ACTION_RESTART })[name];
+    }
   };
-  const onKeyUp = (e) => { down.delete(e.code); };
-  target.addEventListener('keydown', onKeyDown);
-  target.addEventListener('keyup', onKeyUp);
-  return {
-    isDown(code) { return down.has(code); },
-    isPressed(code) { return pressed.has(code); },
-    endFrame() { pressed.clear(); },
-  };
+  input.endFrame = () => { input.actions = 0; };
+  return input;
 }

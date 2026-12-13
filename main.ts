@@ -40,15 +40,18 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const walk = (d: string, depth: number): void => {
-    const rel = d.slice(dir.length);
-    for (const name of ['dossier.json', ...['screenshots'].map((s) => join(s))]) {
-      if (rel === name || rel.startsWith(name + '/')) {
-        const cap = caps.screenshots;
-        if (rel === 'screenshots') return;
-      }
+  const walk = (d: string, rel: string) => {
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const full = join(d, entry.name);
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) { walk(full, childRel); continue; }
+      if (entry.isSymbolicLink()) continue;
+      const bytes = lstatSync(full).size;
+      if (childRel === 'index.html' && bytes > INDEX_HTML_MAX_BYTES) lines.push(`dossier cap: ${label}/${childRel} over index_html_max_bytes (${INDEX_HTML_MAX_BYTES}): ${bytes}`);
+      if (bytes > GAME_PATH_MAX_BYTES) lines.push(`dossier cap: ${label}/${childRel} over game_path_max_bytes (${GAME_PATH_MAX_BYTES}): ${bytes}`);
     }
   };
+  walk(dir, '');
   lines.push(`dossier cap: ${err.message}`);
   return lines.join('\n');
 }

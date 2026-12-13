@@ -10,20 +10,20 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.hook.cast = true;
-    world.hook.depth = 120;
-    world.message = 'A bluegill is biting! Reel in!';
-    world.bite = { kind: { name: 'Bluegill', value: 3, color: '#7fb3d5', size: 16 }, size: 18, x: PLAYER.x + 20, y: FIELD.waterY + 120, vx: 30, state: 1, biteT: 1 };
-    world.reelPct = 0.4;
+    world.hook.x = 700;
+    world.hook.y = 400;
+    world.fish.push({ x: 760, y: 400, kindIdx: 0, state: 1, size: 18 });
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
+    world.money = 54;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.caught = [{ name: 'Bluegill' }, { name: 'Bass' }, { name: 'Catfish' }];
-    world.money = 84;
+    world.won = true;
+    world.earnings = 214;
     return;
   }
 }
