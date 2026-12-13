@@ -1,4 +1,4 @@
-import { FIELD, FISH, PLAYER, ROD, SHOP, DAY_SECONDS } from './config.js';
+import { FIELD, FISH, PLAYER, ROD, SHOP, MAX_DAY } from './config.js';
 import { FISH_STATE, STATE_OVER, STATE_PLAY, STATE_SHOP, STATE_TITLE } from './world.js';
 import { FISH_KINDS } from './world.js';
 

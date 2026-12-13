@@ -1,4 +1,4 @@
-import { createInput, readActions, endFrame } from './input.js';
+import { createInput, readActions } from './input.js';
 import { createRenderer } from './render.js';
 import { createWorld, step, startDay, nextDay, openShop, closeShop, buyRod, buyBait } from './world.js';
 import { FIELD, STEP } from './config.js';
@@ -39,7 +39,7 @@ function frame(now) {
     if (world.state === 'shop' && actions & 4) buyBait(world, SHOP.bait2);
   }
   render(world);
-  endFrame(input);
+  input.endFrame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
