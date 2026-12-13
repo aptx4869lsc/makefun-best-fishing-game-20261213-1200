@@ -10,32 +10,28 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
-const shotParam = params.get('shot');
-const seedParam = Number(params.get('seed') || 1);
+const shot = params.get('shot');
+const seed = Number(params.get('seed') ?? 1);
 
 const input = createInput();
-const world = createWorld(seedParam);
-const renderer = createRenderer(canvas);
+const world = createWorld(seed);
+const render = createRenderer(canvas);
 
-if (shotParam) {
-  stageShot(world, shotParam, seedParam);
-  renderer.draw(world, input);
-  return;
-}
+if (shot) stageShot(world, shot, seed);
 
 let last = performance.now();
 let acc = 0;
 
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.1);
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   acc += dt;
   while (acc >= STEP) {
     step(world, input, STEP);
+    endFrame(input);
     acc -= STEP;
   }
-  renderer.draw(world, input);
-  endFrame(input);
+  render(world);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

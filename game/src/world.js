@@ -10,93 +10,85 @@ export const FISH_STATE = { IDLE: 0, BITING: 1, HOOKED: 2, ESCAPING: 3 };
 
 const FISH_KINDS = [
   { name: 'Bluegill', value: 3, color: '#7fb3d5', size: 16 },
-  { name: 'Bass', value: 8, color: '#5a8f5a', size: 24 },
-  { name: 'Catfish', value: 14, color: '#8a7a5a', size: 34 },
+  { name: 'Bass', value: 8, color: '#5a8a6a', size: 22 },
+  { name: 'Catfish', value: 15, color: '#8a7a5a', size: 30 },
+  { name: 'Trout', value: 25, color: '#d4a574', size: 26 },
 ];
 
 export function createWorld(seed) {
   const random = createRandom(seed);
-  return {
+  const w = {
     state: STATE_TITLE,
     day: 1,
-    time: 0,
     money: START_MONEY,
-    caught: 0,
+    bait: START_BAIT,
+    time: 0,
     cast: false,
-    hook: { x: ROD.tipX, y: ROD.tipY },
+    hookY: ROD.tipY,
     fish: [],
+    caught: [],
     rod: SHOP.rod,
-    bait: SHOP[START_BAIT],
     random,
   };
+  return w;
 }
 
-export function startDay(world) {
-  world.state = STATE_PLAY;
-  world.time = 0;
-  world.cast = false;
-  world.fish = [];
-  world.hook = { x: ROD.tipX, y: ROD.tipY };
+export function startDay(w) {
+  w.time = 0;
+  w.cast = false;
+  w.fish = [];
+  w.state = STATE_PLAY;
 }
 
-export function step(world, input, dt) {
-  if (world.state === STATE_TITLE) {
-    if (input.consume(16)) startDay(world);
+export function step(w, input, dt) {
+  if (w.state === STATE_TITLE) {
+    if (input.wasPressed('Enter')) startDay(w);
     return;
   }
-  if (world.state === STATE_SHOP) {
-    if (input.consume(4)) world.state = STATE_PLAY;
-    if (input.consume(8)) buy(world);
+  if (w.state === STATE_SHOP) {
+    if (input.wasPressed('KeyB')) w.state = STATE_PLAY;
     return;
   }
-  if (world.state === STATE_OVER) {
-    if (input.consume(32)) {
-      world.state = STATE_TITLE;
-      world.day = 1;
-      world.money = START_MONEY;
-      world.caught = 0;
+  if (w.state === STATE_OVER) {
+    if (input.wasPressed('KeyN')) {
+      w.day = 1; w.money = START_MONEY; w.bait = START_BAIT;
+      startDay(w);
     }
     return;
   }
-  world.time += dt;
-  if (input.consume(1)) world.cast = true;
-  if (input.consume(2) && world.cast) {
-    world.hook.y -= 420 * dt;
-    if (world.hook.y < FIELD.waterY + 40) {
-      world.hook.y = FIELD.waterY + 40;
-      world.cast = false;
-      world.fish.push(spawnFish(world));
-    }
+  w.time += dt;
+  if (input.wasPressed('KeyB')) { w.state = STATE_SHOP; return; }
+  if (input.wasPressed('Space') && !w.cast && w.bait > 0) {
+    w.cast = true; w.bait--; w.hookY = ROD.tipY;
   }
-  if (world.time >= DAY_SECONDS) {
-    world.state = STATE_OVER;
+  if (w.cast) {
+    if (input.isDown('KeyR')) w.hookY -= PLAYER.lineSpeed * dt;
+    else w.hookY += 120 * dt;
+    if (w.hookY > FIELD_H) w.cast = false;
+    if (w.hookY < ROD.tipY) w.hookY = ROD.tipY;
+  }
+  if (w.time >= DAY_SECONDS) {
+    w.state = STATE_OVER;
   }
 }
 
-function spawnFish(world) {
-  const kind = FISH_KINDS[Math.floor(world.random() * FISH_KINDS.length)];
-  return {
-    x: ROD.tipX + (world.random() - 0.5) * 200,
-    y: FIELD.waterY + 60 + world.random() * 300,
-    size: kind.size,
-    color: kind.color,
-    value: kind.value,
-    state: FISH_STATE.IDLE,
-  };
+const FIELD_H = 720;
+
+export function buy(w, key) {
+  const item = SHOP[key];
+  if (!item || w.money < item.price) return false;
+  w.money -= item.price;
+  if (key === 'bait' || key === 'bait2') w.bait += item.count;
+  if (key === 'rod2' || key === 'rod3') w.rod = item;
+  return true;
 }
 
-export function buy(world) {
-  if (world.money >= 40 && world.rod === SHOP.rod) { world.rod = SHOP.rod2; world.money -= 40; }
-  else if (world.money >= 120 && world.rod === SHOP.rod2) { world.rod = SHOP.rod3; world.money -= 120; }
-  else if (world.money >= 15 && world.bait === SHOP.bait) { world.bait = SHOP.bait2; world.money -= 15; }
-  else if (world.money >= 45 && world.bait === SHOP.bait2) { world.bait = SHOP.bait3; world.money -= 45; }
+export function dayWorth(w) {
+  return w.money + w.caught.reduce((s, f) => s + f.value, 0);
 }
 
-export function dayWorth(world) {
-  return world.caught * 5 + world.money;
-}
-
-export function nextDay(world) {
-  world.day += 1;
-  startDay(world);
+export function nextDay(w) {
+  w.day++;
+  if (w.day > MAX_DAY) { w.state = STATE_OVER; return; }
+  startDay(w);
 }
