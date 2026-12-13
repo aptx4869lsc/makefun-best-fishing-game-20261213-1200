@@ -10,7 +10,7 @@ import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
-import type { DossierCaps } from './vendor/makefun-game.ts';
+import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -20,14 +20,8 @@ copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
 copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-}
+if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
-// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
-// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
-// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
-// screenshots/ and dossier.json).
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -35,25 +29,43 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
-
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 } catch (err) {
-  if (!(err instanceof Error)) throw err;
+  if (!(err instanceof DossierError)) throw err;
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
 
-// ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
-
-/**
- * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then every file that cap would refuse, each with its own
- * bytes, then the next cap, so one run prints the whole report instead of one refusal at a time.
- */
-function refusalReport(dir: string, label: string, caps: DossierCaps, err: Error): string {
-  const lines: string[] = [`dossier cap: ${label} over ${caps.text_max_bytes} bytes`];
-  lines.push(...(err as { files?: string[] }).files ?? []);
+function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
+  const lines: string[] = [];
+  const walk = (d: string, depth: number): void => {
+    for (const name of readdirSyncSafe(d)) {
+      const p = join(d, name);
+      const st = lstatSafe(p);
+      if (st === undefined) continue;
+      if (st.isDirectory()) {
+        walk(p, depth + 1);
+      } else if (st.isSymbolicLink()) {
+        lines.push(`dossier cap: symlink ${p} counts 0 bytes`);
+      } else {
+        const bytes = st.size;
+        if (bytes > caps.text_max_bytes) lines.push(`dossier cap: ${p} is ${bytes} bytes, over text_max_bytes ${caps.text_max_bytes}`);
+        if (name === 'index.html' && bytes > INDEX_HTML_MAX_BYTES) lines.push(`dossier cap: ${p} is ${bytes} bytes, over index_html_max_bytes ${INDEX_HTML_MAX_BYTES}`);
+        if (p.length > GAME_PATH_MAX_BYTES) lines.push(`dossier cap: ${p} path is ${p.length} bytes, over game_path_max_bytes ${GAME_PATH_MAX_BYTES}`);
+      }
+    }
+  };
+  walk(dir, 0);
+  if (lines.length === 0) lines.push(String(err.message));
   return lines.join('\n');
+}
+
+function readdirSyncSafe(d: string): string[] {
+  try { return readdirSync(d); } catch { return []; }
+}
+
+function lstatSafe(p: string) {
+  try { return lstatSync(p); } catch { return undefined; }
 }

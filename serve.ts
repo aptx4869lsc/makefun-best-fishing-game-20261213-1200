@@ -16,17 +16,14 @@ const types: Record<string, string> = {
 
 createServer((req, res) => {
   const url = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname));
-  const path = join(root, url);
-  if (!path.startsWith(root + sep) && path !== root) {
-    res.writeHead(403).end();
-    return;
-  }
+  const file = join(root, url === sep ? 'index.html' : url);
+  if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
   try {
-    statSync(path);
+    const st = statSync(file);
+    if (st.isDirectory()) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
+    createReadStream(file).pipe(res);
   } catch {
-    res.writeHead(404).end('not found');
-    return;
+    res.writeHead(404).end();
   }
-  res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
-  createReadStream(path).pipe(res);
-}).listen(port, () => console.log(`Reel Debt at http://localhost:${port}`));
+}).listen(port, () => console.log(`Reel Debt on http://localhost:${port}`));

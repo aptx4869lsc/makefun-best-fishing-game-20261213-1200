@@ -15,43 +15,18 @@ const RESTART = new Set(['KeyP']);
 export function createInput() {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e) => {
+  const onKeyDown = (e: KeyboardEvent) => {
     if (e.repeat) return;
-    if (CAST.has(e.code)) pressed.add(ACTION_CAST);
-    if (REEL.has(e.code)) pressed.add(ACTION_REEL);
-    if (SHOP.has(e.code)) pressed.add(ACTION_SHOP);
-    if (UPGRADE.has(e.code)) pressed.add(ACTION_UPGRADE);
-    if (START.has(e.code)) pressed.add(ACTION_START);
-    if (RESTART.has(e.code)) pressed.add(ACTION_RESTART);
     down.add(e.code);
+    pressed.add(e.code);
+    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
   };
-  const onKeyUp = (e) => down.delete(e.code);
-  addEventListener('keydown', onKey);
+  const onKeyUp = (e: KeyboardEvent) => { down.delete(e.code); };
+  addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
   return {
-    isDown(action) {
-      for (const code of down) {
-        if (codeHits(code, action)) return true;
-      }
-      return false;
-    },
-    pressedActions() {
-      const list = [...pressed];
-      pressed.clear();
-      return list;
-    },
-    endFrame() {
-      pressed.clear();
-    },
+    isDown(code: string) { return down.has(code); },
+    isPressed(code: string) { return pressed.has(code); },
+    endFrame() { pressed.clear(); },
   };
-}
-
-function codeHits(code, action) {
-  if (action === ACTION_CAST) return CAST.has(code);
-  if (action === ACTION_REEL) return REEL.has(code);
-  if (action === ACTION_SHOP) return SHOP.has(code);
-  if (action === ACTION_UPGRADE) return UPGRADE.has(code);
-  if (action === ACTION_START) return START.has(code);
-  if (action === ACTION_RESTART) return RESTART.has(code);
-  return false;
 }
