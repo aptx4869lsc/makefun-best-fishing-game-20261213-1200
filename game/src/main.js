@@ -13,36 +13,23 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput();
+const input = createInput(canvas);
 const world = createWorld(seed);
-const render = createRenderer(canvas);
+const renderer = createRenderer(canvas);
 
 if (shot) {
   stageShot(world, shot, seed);
+  renderer.draw(world, input);
 } else {
-  world.state = 'title';
-}
-
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  if (!shot) {
-    if (world.state === 'title' && input.isPressed('Enter')) startDay(world);
-    if (world.state === 'shop' && input.isPressed('Enter')) nextDay(world);
-    if (world.state === 'over' && input.isPressed('Enter')) {
-      Object.assign(world, createWorld(seed));
-      world.state = 'title';
-    }
-    if (world.state === 'play' && input.isPressed('KeyB')) {
-      world.state = 'shop';
-    }
+  startDay(world);
+  let last = performance.now();
+  const loop = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
     step(world, input, dt);
-  }
-  render(world);
-  const status = document.getElementById('status');
-  if (status) status.textContent = `Reel Debt — day ${world.day} — ${world.state}`;
-  endFrame(input);
-  requestAnimationFrame(frame);
+    renderer.draw(world, input);
+    endFrame(input);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
 }
-requestAnimationFrame(frame);

@@ -14,21 +14,21 @@ const types: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
 };
 
-createServer((req, res) => {
-  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
-  const path = normalize(join(root, decodeURIComponent(url.pathname)));
+const server = createServer((req, res) => {
+  const url = req.url ?? '/';
+  const path = normalize(join(root, '.' + url.split('?')[0]));
   if (!path.startsWith(root + sep) && path !== root) {
     res.writeHead(403).end('forbidden');
     return;
   }
   try {
-    const st = statSync(path);
-    if (!st.isFile()) { res.writeHead(404).end('not found'); return; }
+    const stat = statSync(path);
+    if (!stat.isFile()) throw new Error('not a file');
     res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
     createReadStream(path).pipe(res);
   } catch {
     res.writeHead(404).end('not found');
   }
-}).listen(port, () => {
-  console.log(`Reel Debt served at http://localhost:${port}`);
 });
+
+server.listen(port, () => console.log(`Reel Debt at http://localhost:${port}`));
