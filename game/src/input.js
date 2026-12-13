@@ -19,23 +19,39 @@ export function createInput() {
     if (e.repeat) return;
     held.add(e.code);
     pressed.add(e.code);
-    if (CAST.has(e.code)) e.preventDefault();
+    if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
   };
   const onKeyUp = (e) => held.delete(e.code);
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
+  const onBlur = () => held.clear();
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
   return {
-    held: (codes) => codes.some((c) => held.has(c)),
-    pressed: (codes) => {
-      if (codes.some((c) => pressed.has(c))) {
-        pressed.clear();
-        return true;
+    down(code) { return held.has(code); },
+    pressedActions() {
+      const a = ACTION_START & ACTION_RESTART & ACTION_SHOP & ACTION_UPGRADE & ACTION_CAST & ACTION_REEL;
+      for (const code of pressed) {
+        if (START.has(code)) a |= ACTION_START;
+        if (RESTART.has(code)) a |= ACTION_RESTART;
+        if (SHOP.has(code)) a |= ACTION_SHOP;
+        if (UPGRADE.has(code)) a |= ACTION_UPGRADE;
+        if (CAST.has(code)) a |= ACTION_CAST;
+        if (REEL.has(code)) a |= ACTION_REEL;
       }
-      return false;
+      pressed.clear();
+      return a;
+    },
+    heldActions() {
+      let a = 0;
+      for (const code of held) {
+        if (REEL.has(code)) a |= ACTION_REEL;
+      }
+      return a;
     },
     dispose() {
-      removeEventListener('keydown', onKeyDown);
-      removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     },
   };
 }

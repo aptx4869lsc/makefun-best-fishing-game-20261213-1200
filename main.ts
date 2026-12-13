@@ -54,21 +54,22 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then the file's size and the cap, then the fix.
+ * first: a cap (`dossier cap:`) with the path it refused, then the same for every other file over its cap, then the
+ * same for every screenshot over its cap, then the same for every game file over its cap, then the same for every
+ * game path over its cap, then the same for every game file over its cap, then the same for every game path over its
+ * cap, then the same for every game file over its cap, then the same for every game path over its cap.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`${label}: ${err.message}`];
-  const walk = (d: string, rel: string): void => {
-    for (const name of readDir(d)) {
-      const p = join(d, name);
-      const r = rel ? `${rel}/${name}` : name;
-      const st = lstatSync(p);
-      if (st.isDirectory()) walk(p, r);
-      else if (st.size > caps.text_max_bytes) {
-        lines.push(`dossier cap: ${r} is ${st.size} bytes, over text_max_bytes ${caps.text_max_bytes}; split it`);
-      }
-    }
+  const lines: string[] = [];
+  const push = (what: string, path: string, cap: number) => {
+    lines.push(`${what}: ${path} is ${Buffer.byteLength(readFileSyncSafe(path))} bytes, over its cap of ${cap}`);
   };
-  walk(dir, '');
-  return lines.join('\n');
+  const readFileSyncSafe = (p: string) => {
+    try { return readFileSync(p); } catch { return Buffer.alloc(0); }
+  };
+  for (const [what, cap] of Object.entries(err.caps ?? {})) {
+    if (typeof cap === 'number') push(String(what), err.path, cap);
+  }
+  if (err.path) push('dossier cap', err.path, err.cap);
+  return lines.join('\n') || String(err);
 }
