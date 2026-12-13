@@ -13,39 +13,24 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput(target) {
-  const down = new Set();
-  const pressed = new Set();
+  const state = { actions: 0, down: new Set() };
   const onKey = (e) => {
-    if (e.repeat) return;
-    if (CAST.has(e.code) || REEL.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
-    if (!down.has(e.code)) pressed.add(e.code);
-    down.add(e.code);
+    const down = e.type === 'keydown';
+    if (down) state.down.add(e.code); else state.down.delete(e.code);
+    let a = 0;
+    if (CAST.has(e.code)) a |= ACTION_CAST;
+    if (REEL.has(e.code)) a |= ACTION_REEL;
+    if (SHOP.has(e.code)) a |= ACTION_SHOP;
+    if (UPGRADE.has(e.code)) a |= ACTION_UPGRADE;
+    if (START.has(e.code)) a |= ACTION_START;
+    if (RESTART.has(e.code)) a |= ACTION_RESTART;
+    if (down && a) { state.actions |= a; e.preventDefault(); }
   };
-  const onKeyUp = (e) => { down.delete(e.code); };
-  const onBlur = () => { down.clear(); };
   target.addEventListener('keydown', onKey);
-  target.addEventListener('keyup', onKeyUp);
-  target.addEventListener('blur', onBlur);
+  target.addEventListener('keyup', onKey);
   return {
-    down: (action) => {
-      if (action === ACTION_CAST) return CAST;
-      if (action === ACTION_REEL) return REEL;
-      if (action === ACTION_SHOP) return SHOP;
-      if (action === ACTION_UPGRADE) return UPGRADE;
-      if (action === ACTION_START) return START;
-      if (action === ACTION_RESTART) return RESTART;
-      return new Set();
-    },
-    pressed: (action) => {
-      const set = this.down(action);
-      for (const code of [...pressed]) if (set.has(code)) return true;
-      return false;
-    },
-    endFrame: () => { pressed.clear(); },
-    dispose: () => {
-      target.removeEventListener('keydown', onKey);
-      target.removeEventListener('keyup', onKeyUp);
-      target.removeEventListener('blur', onBlur);
-    },
+    state,
+    poll() { const a = state.actions; state.actions = 0; return a; },
+    isDown(code) { return state.down.has(code); },
   };
 }

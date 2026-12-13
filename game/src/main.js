@@ -1,6 +1,6 @@
 import { createInput, ACTION_CAST, ACTION_REEL, ACTION_SHOP, ACTION_UPGRADE, ACTION_START, ACTION_RESTART } from './input.js';
 import { createRenderer } from './render.js';
-import { createWorld, STATE_PLAY, STATE_SHOP, STATE_TITLE, STATE_OVER, cast, reel, step, startDay, buy, restock, endDay, hookFish } from './world.js';
+import { createWorld, STATE_PLAY, STATE_SHOP, STATE_TITLE, STATE_OVER, step, startDay, buy } from './world.js';
 import { stageShot } from './shots.js';
 import { FIELD, STEP } from './config.js';
 
@@ -10,32 +10,31 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
-const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
+const shot = params.get('shot');
 
-const input = createInput(window);
-const renderer = createRenderer(canvas);
 const world = createWorld(seed);
+const input = createInput(window);
+const render = createRenderer(canvas);
 
-if (shot) stageShot(world, shot);
-else if (input.pressed(ACTION_START)) startDay(world);
+if (shot === 'start') stageShot(world, 'start');
+else if (shot === 'play') { stageShot(world, 'play'); }
+else if (shot === 'end') { stageShot(world, 'end'); }
+else { world.state = STATE_TITLE; }
 
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!shot) {
-    if (input.pressed(ACTION_START) && world.state === STATE_TITLE) startDay(world);
-    if (input.pressed(ACTION_CAST)) cast(world);
-    if (input.down(ACTION_REEL)) reel(world);
-    if (input.pressed(ACTION_SHOP) && world.state === STATE_PLAY) endDay(world);
-    if (input.pressed(ACTION_UPGRADE) && world.state === STATE_SHOP) buy(world, SHOP.rod2);
-    if (input.pressed(ACTION_START) && world.state === STATE_SHOP) restock(world);
-    if (input.pressed(ACTION_RESTART) && world.state === STATE_OVER) location.reload();
-    step(world, dt);
+  const action = input.poll();
+  if (world.state === STATE_TITLE && (action & ACTION_START)) startDay(world);
+  if (world.state === STATE_PLAY) step(world, dt, action);
+  if (world.state === STATE_SHOP) {
+    if (action & ACTION_SHOP) world.state = STATE_PLAY;
+    if (action & ACTION_UPGRADE) buy(world, 'rod2');
   }
-  renderer.draw(world);
-  input.endFrame();
+  if (world.state === STATE_OVER && (action & ACTION_RESTART)) location.reload();
+  render(world);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
