@@ -10,30 +10,37 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
+const RESTART = new Set(['KeyN']);
 
 export function createInput(canvas) {
-  const down = new Set();
+  const held = new Set();
   const pressed = new Set();
-  const onKey = (e, isDown) => {
-    const code = e.code;
-    if (isDown && !down.has(code)) pressed.add(code);
-    if (isDown) down.add(code); else down.delete(code);
-    if (CAST.has(code) || REEL.has(code) || SHOP.has(code) || START.has(code)) e.preventDefault();
+  const onKeyDown = (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
+    if (e.repeat) return;
+    held.add(e.code);
+    if (CAST.has(e.code)) pressed.add(ACTION_CAST);
+    if (REEL.has(e.code)) pressed.add(ACTION_REEL);
+    if (SHOP.has(e.code)) pressed.add(ACTION_SHOP);
+    if (UPGRADE.has(e.code)) pressed.add(ACTION_UPGRADE);
+    if (START.has(e.code)) pressed.add(ACTION_START);
+    if (RESTART.has(e.code)) pressed.add(ACTION_RESTART);
   };
-  addEventListener('keydown', (e) => onKey(e, true));
-  addEventListener('keyup', (e) => onKey(e, false));
-  const mouse = { x: 0, y: 0, down: false };
-  canvas.addEventListener('mousemove', (e) => {
-    const r = canvas.getBoundingClientRect();
-    mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
-    mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
-  });
-  canvas.addEventListener('mousedown', () => { mouse.down = true; });
-  addEventListener('mouseup', () => { mouse.down = false; });
+  const onKeyUp = (e) => held.delete(e.code);
+  const onMouseDown = (e) => {
+    pressed.add(ACTION_CAST);
+    if (e.button === 0) held.add('MouseLeft');
+  };
+  const onMouseUp = (e) => {
+    if (e.button === 0) held.delete('MouseLeft');
+  };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mouseup', onMouseUp);
   return {
-    down: () => down,
+    held: () => held,
     pressed: () => pressed,
-    mouse,
     endFrame() { pressed.clear(); },
   };
 }

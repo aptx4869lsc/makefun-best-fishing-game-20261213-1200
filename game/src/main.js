@@ -11,32 +11,31 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
+const seedParam = Number(params.get('seed') ?? 1);
 
-const world = createWorld(seed);
 const input = createInput(canvas);
-const render = createRenderer(canvas);
+const world = createWorld(seedParam);
+const renderer = createRenderer(canvas);
 
-if (shot) stageShot(world, shot, seed);
+if (shot) {
+  stageShot(world, shot, seedParam);
+} else {
+  world.state = 'title';
+}
 
 let last = performance.now();
+let acc = 0;
+
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min((now - last) / 1000, 0.25);
   last = now;
-  const pressed = input.pressed();
-  if (world.state === 'title' && pressed.has('Enter')) startDay(world);
-  if (world.state === 'shop' && pressed.has('KeyB')) world.state = 'play';
-  if (world.state === 'shop' && pressed.has('KeyU')) {
-    if (world.money >= 40 && world.rod.name === 'Cheap Rod') { world.money -= 40; world.rod = { name: 'Tackle Rod', pullMul: 1.35 }; }
+  acc += dt;
+  while (acc >= STEP) {
+    step(world, input, STEP);
+    endFrame(input);
+    acc -= STEP;
   }
-  if (world.state === 'over' && pressed.has('Enter')) {
-    const fresh = createWorld(seed);
-    Object.assign(world, fresh);
-    startDay(world);
-  }
-  step(world, input, dt);
-  render(world);
-  endFrame(input);
+  renderer.draw(world, input);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
