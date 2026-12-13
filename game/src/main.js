@@ -10,43 +10,26 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? '1');
+const seed = Number(params.get('seed') ?? 1);
 
 const input = createInput(canvas);
-const renderer = createRenderer(canvas);
 const world = createWorld(seed);
+const renderer = createRenderer(canvas);
 
-if (shot === 'start') {
-  world.state = 'title';
-} else if (shot === 'play') {
-  world.state = 'play';
-  world.time = 12;
-  world.cast = true;
-  world.hook.y = 300;
-} else if (shot === 'shop') {
-  world.state = 'shop';
-  world.time = 30;
-} else if (shot === 'end') {
-  world.state = 'over';
-  world.time = 90;
-  world.day = 8;
-  world.caught = 47;
-  world.money = 312;
-}
-
-let last = performance.now();
-let acc = 0;
-
-function frame(now) {
-  acc += Math.min((now - last) / 1000, 0.25);
-  last = now;
-  while (acc >= STEP) {
-    step(world, input, STEP);
-    acc -= STEP;
-  }
-  renderer.draw(world, input);
-  endFrame(input);
+if (shot) {
+  import('./shots.js').then(({ stageShot }) => {
+    stageShot(world, shot, seed);
+    renderer.draw(world);
+  });
+} else {
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    step(world, input, dt);
+    renderer.draw(world);
+    endFrame(input);
+    requestAnimationFrame(frame);
+  };
   requestAnimationFrame(frame);
 }
-
-requestAnimationFrame(frame);
