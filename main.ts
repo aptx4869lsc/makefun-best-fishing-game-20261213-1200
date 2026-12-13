@@ -54,24 +54,15 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then the file's size, then the cap's own number.
+ * first: a cap (`dossier cap:`) with the path it refused and the bytes it is over, or a screenshot (`screenshot cap:`)
+ * with its name and the bytes it is over, or a game file (`game cap:`) with its path and the bytes it is over.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.path} is ${err.kind} at ${err.limit} bytes (over ${err.cap})`];
-  const walk = (d: string, depth: number): void => {
-    if (depth > 0 && !existsSync(d)) return;
-    for (const name of existsSync(d) ? readdirSync(d) : []) {
-      const p = join(d, name);
-      const st = lstatSync(p);
-      if (st.isDirectory()) walk(p, depth + 1);
-      else if (st.size > caps.text_max_bytes) lines.push(`text cap: ${p} is ${st.size} bytes (over ${caps.text_max_bytes})`);
-    }
-  };
-  walk(join(dir, label), 0);
-  for (const name of existsSync(join(dir, 'screenshots')) ? readdirSync(join(dir, 'screenshots')) : []) {
-    const p = join(dir, 'screenshots', name);
-    const st = lstatSync(p);
-    if (st.size > caps.screenshots.max_bytes) lines.push(`screenshot cap: ${p} is ${st.size} bytes (over ${caps.screenshots.max_bytes})`);
-  }
+  const lines = [err.message];
+  const push = (what: string, path: string, limit: number, got: number) =>
+    lines.push(`${what}: ${path} is over its ${label} cap of ${limit} bytes by ${got - limit} bytes`);
+  if (err.code === 'dossier_cap') push('dossier cap', err.path, err.limit, err.got);
+  else if (err.code === 'screenshot_cap') push('screenshot cap', err.path, err.limit, err.got);
+  else if (err.code === 'game_cap') push('game cap', err.path, err.limit, err.got);
   return lines.join('\n');
 }

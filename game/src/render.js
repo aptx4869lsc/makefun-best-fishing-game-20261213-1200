@@ -12,124 +12,115 @@ export function createRenderer(canvas) {
 
   function water() {
     const g = ctx.createLinearGradient(0, FIELD.waterY, 0, FIELD.height);
-    g.addColorStop(0, '#1d5f8a');
-    g.addColorStop(1, '#0a2c44');
+    g.addColorStop(0, '#1d4e6b');
+    g.addColorStop(1, '#0a2a3d');
     ctx.fillStyle = g;
     ctx.fillRect(0, FIELD.waterY, FIELD.width, FIELD.height - FIELD.waterY);
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
     ctx.beginPath();
-    for (let x = 0; x <= FIELD.width; x += 40) {
-      ctx.moveTo(x, FIELD.waterY + Math.sin(x / 30) * 3);
-      ctx.lineTo(x + 20, FIELD.waterY + Math.sin((x + 20) / 30) * 3);
-    }
+    ctx.moveTo(0, FIELD.waterY);
+    ctx.lineTo(FIELD.width, FIELD.waterY);
     ctx.stroke();
   }
 
   function player() {
-    ctx.fillStyle = '#e8d5b0';
-    ctx.fillRect(PLAYER.x - 10, FIELD.waterY - 40, 20, 40);
-    ctx.strokeStyle = '#8a5a2b';
-    ctx.lineWidth = 4;
+    ctx.fillStyle = '#d9c8a3';
+    ctx.fillRect(PLAYER.x - 14, 60, 28, 36);
+    ctx.strokeStyle = '#8a6d3b';
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(PLAYER.x, FIELD.waterY - 30);
+    ctx.moveTo(PLAYER.x, 70);
     ctx.lineTo(ROD.tipX, ROD.tipY);
     ctx.stroke();
   }
 
   function line(hookY) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(ROD.tipX, ROD.tipY);
-    ctx.lineTo(PLAYER.x, hookY);
+    ctx.lineTo(ROD.tipX, hookY);
     ctx.stroke();
     ctx.fillStyle = '#c9c9c9';
     ctx.beginPath();
-    ctx.arc(PLAYER.x, hookY, FISH.radius, 0, Math.PI * 2);
+    ctx.arc(ROD.tipX, hookY, FISH.radius, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  function fish(world) {
-    for (const f of world.fish) {
-      const s = f.size;
-      ctx.fillStyle = f.color;
-      ctx.beginPath();
-      ctx.ellipse(f.x, f.y, s, s * 0.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(f.x - s, f.y);
-      ctx.lineTo(f.x - s * 1.6, f.y - s * 0.5);
-      ctx.lineTo(f.x - s * 1.6, f.y + s * 0.5);
-      ctx.fill();
-      ctx.fillStyle = '#111';
-      ctx.beginPath();
-      ctx.arc(f.x + s * 0.5, f.y - s * 0.1, 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  function fish(f) {
+    ctx.fillStyle = f.color;
+    ctx.beginPath();
+    ctx.ellipse(f.x, f.y, f.size, f.size * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(f.x - f.size, f.y);
+    ctx.lineTo(f.x - f.size * 1.6, f.y - f.size * 0.4);
+    ctx.lineTo(f.x - f.size * 1.6, f.y + f.size * 0.4);
+    ctx.fill();
   }
 
   function hud(world) {
-    ctx.fillStyle = '#fff';
-    ctx.font = '20px monospace';
-    ctx.fillText(`Day ${world.day}  ${Math.ceil(world.time)}s`, 20, 30);
-    ctx.fillText(`Coins ${world.money}`, 20, 56);
-    ctx.fillText(`Caught ${world.caught}`, 20, 82);
-    ctx.fillText(`Log: ${dayWorth(world)} coins`, FIELD.width - 220, 30);
+    ctx.fillStyle = '#e8e8e8';
+    ctx.font = '18px monospace';
+    ctx.fillText(`Day ${world.day}  \u00a3${world.dayWorth}  Time ${Math.max(0, Math.ceil(DAY_SECONDS - world.time))}`, 20, 30);
+    if (world.bite) {
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText('REEL!', FIELD.width / 2 - 30, 60);
+    }
+  }
+
+  function title(world) {
+    ctx.fillStyle = '#e8e8e8';
+    ctx.font = '48px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('REEL DEBT', FIELD.width / 2, 200);
+    ctx.font = '18px monospace';
+    ctx.fillText('Cast: Space   Reel: R   Shop: B', FIELD.width / 2, 260);
+    ctx.fillText('Enter to start', FIELD.width / 2, 300);
+    ctx.textAlign = 'left';
   }
 
   function shop(world) {
-    ctx.fillStyle = 'rgba(4,10,18,0.85)';
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    ctx.fillStyle = '#ffd76a';
-    ctx.font = '34px monospace';
-    ctx.fillText('Dock Shop', FIELD.width / 2 - 80, 120);
-    ctx.font = '20px monospace';
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#e8e8e8';
+    ctx.font = '36px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`DAY ${world.day} WORTH: \u00a3${world.dayWorth}`, FIELD.width / 2, 120);
+    ctx.font = '18px monospace';
     let y = 180;
-    for (const key of Object.keys(SHOP)) {
-      const item = SHOP[key];
-      const owned = world.upgrades[key];
-      ctx.fillText(`${item.name} — ${item.price} coins ${owned ? '(owned)' : ''}`, 200, y);
-      y += 34;
+    for (const key of ['rod', 'rod2', 'rod3', 'bait', 'bait2', 'bait3']) {
+      const s = SHOP[key];
+      ctx.fillText(`${s.name} \u2014 \u00a3${s.price}`, FIELD.width / 2, y);
+      y += 30;
     }
-    ctx.fillText('Press U to buy the next, B to go back', 200, y + 20);
+    ctx.fillText('Press U to buy rod, B to buy bait, Enter to fish', FIELD.width / 2, y + 20);
+    ctx.textAlign = 'left';
   }
 
-  function over(world) {
-    ctx.fillStyle = 'rgba(4,10,18,0.85)';
-    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    ctx.fillStyle = '#ff8a5c';
-    ctx.font = '40px monospace';
-    ctx.fillText('The dock collected its fee', FIELD.width / 2 - 180, 260);
-    ctx.fillStyle = '#fff';
-    ctx.font = '22px monospace';
-    ctx.fillText(`You caught ${world.caught} fish worth ${dayWorth(world)} coins`, FIELD.width / 2 - 170, 320);
-    ctx.fillText(`The day was worth ${dayWorth(world) - DOCK_FEE} coins after the fee`, FIELD.width / 2 - 190, 356);
-    ctx.fillText('Press N to fish again', FIELD.width / 2 - 110, 420);
-  }
-
-  function title() {
-    ctx.fillStyle = '#ffd76a';
-    ctx.font = '52px monospace';
-    ctx.fillText('REEL DEBT', FIELD.width / 2 - 130, 260);
-    ctx.fillStyle = '#fff';
-    ctx.font = '22px monospace';
-    ctx.fillText('Cast with Space, reel with R, shop with B', FIELD.width / 2 - 210, 320);
-    ctx.fillText('Every day the dock takes five coins. Pay it back.', FIELD.width / 2 - 230, 356);
-    ctx.fillText('Press Enter to start', FIELD.width / 2 - 110, 420);
-  }
-
-  return {
-    draw(world) {
-      clear();
-      water();
-      fish(world);
-      player();
-      if (world.hookY != null) line(world.hookY);
-      if (world.state === STATE_PLAY || world.state === STATE_SHOP) hud(world);
-      if (world.state === STATE_TITLE) title();
-      if (world.state === STATE_SHOP) shop(world);
-      if (world.state === STATE_OVER) over(world);
-    },
+  return function render(world) {
+    clear();
+    water();
+    player();
+    if (world.state === STATE_PLAY) {
+      if (world.cast) line(world.hookY);
+      for (const f of world.fish) fish(f);
+      if (world.bite) {
+        world.bite.x = ROD.tipX;
+        world.bite.y = world.hookY;
+        fish(world.bite);
+      }
+      hud(world);
+    } else if (world.state === STATE_TITLE) {
+      title(world);
+    } else if (world.state === STATE_SHOP) {
+      shop(world);
+    } else if (world.state === STATE_OVER) {
+      ctx.fillStyle = '#e8e8e8';
+      ctx.font = '36px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`GAME OVER \u2014 TOTAL \u00a3${world.totalWorth}`, FIELD.width / 2, 300);
+      ctx.textAlign = 'left';
+    }
   };
 }

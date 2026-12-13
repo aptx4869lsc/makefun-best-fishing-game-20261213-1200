@@ -11,44 +11,42 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? '1');
+const seed = Number(params.get('seed') || 1);
 
-const input = createInput();
 const world = createWorld(seed);
-const renderer = createRenderer(canvas);
+const input = createInput();
+const render = createRenderer(canvas);
 
 if (shot) {
   stageShot(world, shot, seed);
+  render(world);
+  document.getElementById('status').textContent = `shot:${shot}`;
 } else {
-  world.state = STATE_TITLE;
-}
-
-let last = performance.now();
-let acc = 0;
-
-function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
-  acc += dt;
-  const pressed = input.take();
-  while (acc >= STEP) {
-    if (input.action(pressed, ACTION_START) && world.state === STATE_TITLE) {
-      startDay(world, 1);
-    } else if (input.action(pressed, ACTION_RESTART) && world.state === STATE_OVER) {
-      startDay(world, 1);
-    } else if (world.state === STATE_PLAY) {
-      if (input.action(pressed, ACTION_CAST)) world.cast = true;
-      if (input.action(pressed, ACTION_REEL)) world.reeling = true;
-      if (input.action(pressed, ACTION_SHOP)) world.state = STATE_SHOP;
-    } else if (world.state === STATE_SHOP) {
-      if (input.action(pressed, ACTION_SHOP)) world.state = STATE_PLAY;
-      if (input.action(pressed, ACTION_UPGRADE)) buy(world);
+  let last = 0;
+  let acc = 0;
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000 || 0);
+    last = t;
+    acc += dt;
+    while (acc >= STEP) {
+      const a = input.poll();
+      if (world.state === STATE_TITLE && (a & ACTION_START)) startDay(world);
+      else if (world.state === STATE_PLAY) step(world, STEP, a);
+      else if (world.state === STATE_SHOP) {
+        if (a & ACTION_UPGRADE) buy(world, 'rod2');
+        if (a & ACTION_SHOP) buy(world, 'bait2');
+        if (a & ACTION_START) {
+          world.day++;
+          if (world.day > 5) { world.state = STATE_OVER; }
+          else startDay(world);
+        }
+      } else if (world.state === STATE_OVER && (a & ACTION_RESTART)) {
+        Object.assign(world, createWorld(seed));
+      }
+      acc -= STEP;
     }
-    step(world, STEP);
-    acc -= STEP;
+    render(world);
+    requestAnimationFrame(frame);
   }
-  renderer.draw(world);
   requestAnimationFrame(frame);
 }
-
-requestAnimationFrame(frame);

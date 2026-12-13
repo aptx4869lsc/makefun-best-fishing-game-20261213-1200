@@ -15,38 +15,38 @@ const RESTART = new Set(['KeyN']);
 export function createInput() {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e, isDown) => {
+  const state = { actions: 0 };
+
+  function onKey(e) {
     const code = e.code;
-    if (isDown) {
-      if (!down.has(code)) pressed.add(code);
-      down.add(code);
-    } else {
-      down.delete(code);
-    }
-    if (CAST.has(code) || REEL.has(code) || SHOP.has(code) || UPGRADE.has(code) || START.has(code) || RESTART.has(code)) {
-      e.preventDefault();
-    }
-  };
-  addEventListener('keydown', (e) => onKey(e, true));
-  addEventListener('keyup', (e) => onKey(e, false));
+    if (code === 'Tab' || code === 'Space') e.preventDefault();
+    if (!down.has(code)) pressed.add(code);
+    down.add(code);
+  }
+  function onKeyUp(e) {
+    down.delete(e.code);
+  }
+
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onKeyUp);
+
   return {
-    down,
-    pressed,
-    take: () => {
-      const p = pressed;
-      pressed = new Set();
-      return p;
+    state,
+    poll() {
+      let a = 0;
+      if (pressed.has('Enter') || down.has('Enter')) a |= ACTION_START;
+      if (pressed.has('KeyN')) a |= ACTION_RESTART;
+      if (CAST.has('Space') && down.has('Space') || CAST.has('KeyC') && down.has('KeyC')) a |= ACTION_CAST;
+      if (REEL.has('KeyR') && down.has('KeyR') || REEL.has('ArrowUp') && down.has('ArrowUp') || REEL.has('KeyW') && down.has('KeyW')) a |= ACTION_REEL;
+      if (SHOP.has('KeyB') && down.has('KeyB')) a |= ACTION_SHOP;
+      if (UPGRADE.has('KeyU') && down.has('KeyU')) a |= ACTION_UPGRADE;
+      state.actions = a;
+      pressed.clear();
+      return a;
     },
-    action: (p, mask) => {
-      for (const code of p) {
-        if (mask === ACTION_CAST && CAST.has(code)) return true;
-        if (mask === ACTION_REEL && REEL.has(code)) return true;
-        if (mask === ACTION_SHOP && SHOP.has(code)) return true;
-        if (mask === ACTION_UPGRADE && UPGRADE.has(code)) return true;
-        if (mask === ACTION_START && START.has(code)) return true;
-        if (mask === ACTION_RESTART && RESTART.has(code)) return true;
-      }
-      return false;
+    dispose() {
+      removeEventListener('keydown', onKey);
+      removeEventListener('keyup', onKeyUp);
     },
   };
 }
