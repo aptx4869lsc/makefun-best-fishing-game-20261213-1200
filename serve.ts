@@ -17,8 +17,23 @@ const types: Record<string, string> = {
 };
 
 createServer((req, res) => {
-  const url = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname));
-  const abs = resolve(root, '.' + url);
-  if (!abs.startsWith(root + sep) && abs !== root) { res.writeHead(403); res.end(); return; }
-  createReadStream(abs).on('error', () => { res.writeHead(404); res.end(); }).pipe(res);
-}).listen(port, () => console.log('http://localhost:' + port));
+  const url = decodeURIComponent(req.url || '/');
+  const path = normalize(join(root, url));
+  if (!path.startsWith(root + sep) && path !== root) {
+    res.writeHead(403).end('forbidden');
+    return;
+  }
+  try {
+    const st = statSync(path);
+    if (!st.isFile()) {
+      res.writeHead(404).end('not found');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': types[extname(path)] || 'application/octet-stream' });
+    createReadStream(path).pipe(res);
+  } catch {
+    res.writeHead(404).end('not found');
+  }
+}).listen(port, () => {
+  console.log('Reel Debt running at http://localhost:' + port);
+});
