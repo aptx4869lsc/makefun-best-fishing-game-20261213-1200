@@ -12,24 +12,39 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
-  const input = {
-    actions: 0,
-    down: new Set(),
-    endFrame() { input.actions = 0; },
-    onKeyDown(e) {
-      if (e.repeat) return;
-      input.down.add(e.code);
-      if (CAST.has(e.code)) input.actions |= ACTION_CAST;
-      if (REEL.has(e.code)) input.actions |= ACTION_REEL;
-      if (SHOP.has(e.code)) input.actions |= ACTION_SHOP;
-      if (UPGRADE.has(e.code)) input.actions |= ACTION_UPGRADE;
-      if (START.has(e.code)) input.actions |= ACTION_START;
-      if (RESTART.has(e.code)) input.actions |= ACTION_RESTART;
+export function createInput(target) {
+  const down = new Set();
+  const pressed = new Set();
+  const codes = { cast: CAST, reel: REEL, shop: SHOP, upgrade: UPGRADE, start: START, restart: RESTART };
+
+  function onKey(e) {
+    const code = e.code;
+    if (e.type === 'keydown') {
+      if (!down.has(code)) pressed.add(code);
+      down.add(code);
+    } else {
+      down.delete(code);
+    }
+  }
+
+  target.addEventListener('keydown', onKey);
+  target.addEventListener('keyup', onKey);
+
+  return {
+    down,
+    pressed,
+    endFrame() { pressed.clear(); },
+    action(name) {
+      const set = codes[name];
+      if (!set) return false;
+      for (const code of set) if (pressed.has(code)) return true;
+      return false;
     },
-    onKeyUp(e) { input.down.delete(e.code); },
+    held(name) {
+      const set = codes[name];
+      if (!set) return false;
+      for (const code of set) if (down.has(code)) return true;
+      return false;
+    },
   };
-  window.addEventListener('keydown', input.onKeyDown);
-  window.addEventListener('keyup', input.onKeyUp);
-  return input;
 }
