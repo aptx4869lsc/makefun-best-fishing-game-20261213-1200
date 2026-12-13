@@ -10,24 +10,39 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
-const seed = Number(params.get('seed') ?? 1);
-const shot = params.get('shot') ?? '';
+const shotMode = params.get('shot');
+const seedParam = params.get('seed');
+const seed = seedParam ? Number(seedParam) : 1;
 
 const input = createInput(window);
 const world = createWorld(seed);
-const render = createRenderer(canvas);
+const renderer = createRenderer(canvas);
 
-if (shot) stageShot(world, shot);
+if (shotMode) {
+  stageShot(world, shotMode);
+  renderer.draw(world, input.state);
+  return;
+}
 
-const SHOP_ITEMS = [];
 let last = performance.now();
+let acc = 0;
 
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
-  step(world, input, dt);
-  render(world);
-  document.getElementById('status').textContent = `${world.state} day=${world.day} money=${world.money} caught=${world.caught.length}`;
+  acc += dt;
+  while (acc >= STEP) {
+    const actions = input.consume();
+    step(world, actions, STEP);
+    acc -= STEP;
+  }
+  renderer.draw(world, input.state);
   requestAnimationFrame(frame);
 }
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Enter' && world.state === STATE_TITLE) startDay(world);
+  if (e.code === 'KeyN' && world.state === STATE_OVER) { world.state = STATE_TITLE; }
+});
+
 requestAnimationFrame(frame);

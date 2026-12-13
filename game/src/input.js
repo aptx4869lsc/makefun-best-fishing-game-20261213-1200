@@ -13,25 +13,25 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput(target) {
-  const state = { cast: false, reel: false, shop: false, upgrade: false, start: false, restart: false };
-  const down = (e) => {
-    if (CAST.has(e.code)) state.cast = true;
-    if (REEL.has(e.code)) state.reel = true;
-    if (SHOP.has(e.code)) state.shop = true;
-    if (UPGRADE.has(e.code)) state.upgrade = true;
-    if (START.has(e.code)) state.start = true;
-    if (RESTART.has(e.code)) state.restart = true;
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  const state = { actions: 0, mouse: { x: 640, y: 360 } };
+  const onKeyDown = (e) => {
+    if (CAST.has(e.code)) state.actions |= ACTION_CAST;
+    if (REEL.has(e.code)) state.actions |= ACTION_REEL;
+    if (SHOP.has(e.code)) state.actions |= ACTION_SHOP;
+    if (UPGRADE.has(e.code)) state.actions |= ACTION_UPGRADE;
+    if (START.has(e.code)) state.actions |= ACTION_START;
+    if (RESTART.has(e.code)) state.actions |= ACTION_RESTART;
   };
-  const up = (e) => {
-    if (CAST.has(e.code)) state.cast = false;
-    if (REEL.has(e.code)) state.reel = false;
-    if (SHOP.has(e.code)) state.shop = false;
-    if (UPGRADE.has(e.code)) state.upgrade = false;
-    if (START.has(e.code)) state.start = false;
-    if (RESTART.has(e.code)) state.restart = false;
+  const onMouseMove = (e) => {
+    const rect = target.getBoundingClientRect();
+    state.mouse.x = ((e.clientX - rect.left) / rect.width) * 1280;
+    state.mouse.y = ((e.clientY - rect.top) / rect.height) * 720;
   };
-  target.addEventListener('keydown', down);
-  target.addEventListener('keyup', up);
-  return state;
+  target.addEventListener('keydown', onKeyDown);
+  target.addEventListener('mousemove', onMouseMove);
+  return {
+    state,
+    consume() { const a = state.actions; state.actions = 0; return a; },
+    dispose() { target.removeEventListener('keydown', onKeyDown); target.removeEventListener('mousemove', onMouseMove); },
+  };
 }

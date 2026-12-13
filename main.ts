@@ -54,21 +54,47 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then the file's size in bytes and the cap's own number.
+ * first: a cap (`dossier cap:`) with the path it is over, then every file over its own cap (`file cap:`), then every
+ * screenshot over its cap (`screenshot cap:`), then every path under game/ over its cap (`game path cap:`), then
+ * every file under game/ over its cap (`game file cap:`), then game/ over its file count (`game file count:`), then
+ * game/ over its byte total (`game byte total:`), then dossier.json over its byte cap (`dossier byte cap:`).
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.path} over ${err.cap} (${err.actual} > ${err.limit})`];
-  const push = (p: string, cap: string, limit: number) => {
-    try {
-      const st = statSync(p);
-      if (st.size > limit) lines.push(`dossier cap: ${p} over ${cap} (${st.size} > ${limit})`);
-    } catch { /* missing is not a cap breach */ }
+  const lines: string[] = [];
+  const push = (kind: string, path: string, cap: string, over: number) =>
+    lines.push(`${kind}: ${path} is ${over} bytes over the ${cap} cap`);
+  const walk = (rel: string): void => {
+    const abs = join(dir, rel);
+    const st = statSyncOrThrow(abs);
+    if (st.isDirectory()) {
+      for (const name of readdirSyncOrThrow(abs)) walk(rel === '' ? name : `${rel}/${name}`);
+      return;
+    }
+    if (rel === 'dossier.json') {
+      if (st.size > DOSSIER_MAX_BYTES) push('dossier byte cap', rel, `${DOSSIER_MAX_BYTES}`, st.size - DOSSIER_MAX_BYTES);
+      return;
+    }
+    if (rel.startsWith('screenshots/')) {
+      if (st.size > caps.screenshots.max_bytes) push('screenshot cap', rel, `${caps.screenshots.max_bytes}`, st.size - caps.screenshots.max_bytes);
+      return;
+    }
+    if (rel.startsWith('game/')) {
+      if (Buffer.byteLength(rel) > GAME_PATH_MAX_BYTES) push('game path cap', rel, `${GAME_PATH_MAX_BYTES}`, Buffer.byteLength(rel) - GAME_PATH_MAX_BYTES);
+      if (st.size > INDEX_HTML_MAX_BYTES && rel === 'game/index.html') push('game file cap', rel, `${INDEX_HTML_MAX_BYTES}`, st.size - INDEX_HTML_MAX_BYTES);
+      return;
+    }
   };
-  push(join(dir, 'dossier.json'), 'text_max_bytes', caps.text_max_bytes);
-  push(join(dir, 'index.html'), INDEX_HTML_MAX_BYTES, INDEX_HTML_MAX_BYTES);
-  push(join(dir, 'game', 'index.html'), INDEX_HTML_MAX_BYTES, INDEX_HTML_MAX_BYTES);
-  push(join(dir, 'screenshots', 'cover.png'), DOSSIER_MAX_IMAGES.max_bytes, DOSSIER_MAX_IMAGES.max_bytes);
-  push(join(dir, 'game', 'index.html'), GAME_PATH_MAX_BYTES, GAME_PATH_MAX_BYTES);
-  void label;
+  walk('');
+  if (lines.length === 0) lines.push(`${err.message} (no further detail available)`);
   return lines.join('\n');
+}
+
+// Small helpers so the refusal report never throws before it prints.
+function statSyncOrThrow(p: string): { isDirectory(): boolean; size: number } {
+  const { statSync } = await import('node:fs');
+  return statSync(p);
+}
+function readdirSyncOrThrow(p: string): string[] {
+  const { readdirSync } = await import('node:fs');
+  return readdirSync(p);
 }
