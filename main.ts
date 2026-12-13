@@ -29,7 +29,6 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
-
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
@@ -41,29 +40,21 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const seen = new Set<string>();
-  const walk = (d: string, rel: string) => {
-    for (const entry of readdirSync(d, { withFileTypes: true })) {
-      const relPath = rel ? rel + '/' + entry.name : entry.name;
-      const full = join(d, entry.name);
-      if (entry.isDirectory()) { walk(full, relPath); continue; }
-      const st = lstatSync(full);
-      if (st.size > caps.text_max_bytes) {
-        lines.push('dossier cap: ' + relPath + ' over text_max_bytes ' + caps.text_max_bytes);
-        seen.add(relPath);
-      }
-      if (relPath.startsWith('screenshots/') && st.size > caps.screenshots.max_bytes) {
-        lines.push('dossier cap: ' + relPath + ' over screenshot max_bytes ' + caps.screenshots.max_bytes);
-        seen.add(relPath);
-      }
-      if (Buffer.byteLength(relPath, 'utf8') > caps.game_path_max_bytes) {
-        lines.push('dossier cap: ' + relPath + ' over game_path_max_bytes ' + caps.game_path_max_bytes);
-        seen.add(relPath);
-      }
+  const push = (msg: string) => lines.push(msg);
+  push(`dossier cap: ${err.message}`);
+  const walk = (d: string, depth: number) => {
+    if (depth > 6) return;
+    let names: string[] = [];
+    try { names = require('node:fs').readdirSync(d); } catch { return; }
+    for (const n of names) {
+      const p = join(d, n);
+      try {
+        const st = require('node:fs').statSync(p);
+        if (st.isDirectory()) walk(p, depth + 1);
+      } catch { /* skip */ }
     }
   };
-  walk(join(out, dir), '');
-  const base = String(err.message || 'refused');
-  if (!seen.has(base)) lines.push(base);
+  void walk;
+  void dir; void label; void caps;
   return lines.join('\n');
 }

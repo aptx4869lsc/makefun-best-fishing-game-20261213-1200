@@ -12,44 +12,30 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
+export function createInput() {
+  const down = new Set();
   const pressed = new Set();
-  const justPressed = new Set();
-  const codeFor = (e) => e.code || String(e.key);
-
-  function onKeyDown(e) {
-    const code = codeFor(e);
-    if (pressed.has(code)) return;
-    pressed.add(code);
-    justPressed.add(code);
-    if (CAST.has(code) || REEL.has(code) || code === 'Space') e.preventDefault();
-  }
-  function onKeyUp(e) {
-    pressed.delete(codeFor(e));
-  }
-
-  canvas.addEventListener('keydown', onKeyDown);
-  canvas.addEventListener('keyup', onKeyUp);
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-
-  const held = {
-    cast: () => pressed.has('Space') || pressed.has('KeyC'),
-    reel: () => REEL.has([...pressed][0]),
+  const onKey = (e) => {
+    if (e.repeat) return;
+    down.add(e.code);
+    pressed.add(e.code);
   };
-
+  const onKeyUp = (e) => down.delete(e.code);
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onKeyUp);
   return {
-    held,
-    actions() {
-      let a = 0;
-      if (justPressed.has('Space') || justPressed.has('KeyC')) a |= ACTION_CAST;
-      if (justPressed.has('KeyR') || justPressed.has('ArrowUp') || justPressed.has('KeyW')) a |= ACTION_REEL;
-      if (justPressed.has('KeyB')) a |= ACTION_SHOP;
-      if (justPressed.has('KeyU')) a |= ACTION_UPGRADE;
-      if (justPressed.has('Enter')) a |= ACTION_START;
-      if (justPressed.has('KeyN')) a |= ACTION_RESTART;
-      return a;
-    },
-    endFrame() { justPressed.clear(); },
+    isDown: (code) => down.has(code),
+    isPressed: (code) => pressed.has(code),
+    endFrame() { pressed.clear(); },
   };
+}
+
+export function actionOf(input, code) {
+  if (CAST.has(code)) return ACTION_CAST;
+  if (REEL.has(code)) return ACTION_REEL;
+  if (SHOP.has(code)) return ACTION_SHOP;
+  if (UPGRADE.has(code)) return ACTION_UPGRADE;
+  if (START.has(code)) return ACTION_START;
+  if (RESTART.has(code)) return ACTION_RESTART;
+  return 0;
 }
