@@ -13,48 +13,34 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput();
 const world = createWorld(seed);
-const render = createRenderer(canvas);
+const input = createInput();
+const renderer = createRenderer(canvas);
 
 if (shot) {
   stageShot(world, shot, seed);
+  renderer.draw(world.state);
 } else {
-  world.state = STATE_TITLE;
-}
-
-let last = performance.now();
-let acc = 0;
-let running = true;
-
-function frame(now) {
-  if (!running) return;
-  const dt = Math.min((now - last) / 1000, 0.25);
-  last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    tick();
-    acc -= STEP;
+  let last = 0;
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000 || 0);
+    last = t;
+    if (world.state === STATE_TITLE && actionOf(input, ACTION_START)) {
+      startDay(world);
+    } else if (world.state === STATE_PLAY) {
+      step(world, input, dt);
+    } else if (world.state === STATE_SHOP) {
+      if (actionOf(input, ACTION_UPGRADE)) {
+        const items = [world.rod === undefined ? null : null];
+      }
+      if (input.isPressed('Enter')) nextDay(world);
+    } else if (world.state === STATE_OVER && actionOf(input, ACTION_RESTART)) {
+      Object.assign(world, createWorld(seed));
+      startDay(world);
+    }
+    renderer.draw(world.state);
+    endFrame(input);
+    requestAnimationFrame(frame);
   }
-  render.draw(world, input);
   requestAnimationFrame(frame);
 }
-
-function tick() {
-  if (world.state === STATE_TITLE) {
-    if (input.pressed('Enter')) { startDay(world); }
-  } else if (world.state === STATE_PLAY) {
-    if (input.pressed('KeyB')) { world.state = STATE_SHOP; return; }
-    if (input.pressed('KeyC') || input.pressed('Space')) world.cast = true;
-    if (input.held('KeyR') || input.held('ArrowUp') || input.held('KeyW')) world.reeling = true;
-    step(world, STEP);
-  } else if (world.state === STATE_SHOP) {
-    if (input.pressed('KeyU')) buy(world);
-    if (input.pressed('KeyB')) world.state = STATE_PLAY;
-  } else if (world.state === STATE_OVER) {
-    if (input.pressed('KeyN')) { startDay(world); }
-  }
-  endFrame(input);
-}
-
-requestAnimationFrame(frame);

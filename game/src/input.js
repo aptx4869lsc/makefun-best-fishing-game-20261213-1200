@@ -13,37 +13,30 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput() {
-  const held = new Set();
+  const down = new Set();
   const pressed = new Set();
-  const onKeyDown = (e) => {
+  const onKey = (e: KeyboardEvent) => {
     if (e.repeat) return;
-    held.add(e.code);
+    down.add(e.code);
     pressed.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || START.has(e.code)) e.preventDefault();
+    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code)) e.preventDefault();
   };
-  const onKeyUp = (e) => held.delete(e.code);
-  const onBlur = () => held.clear();
-  addEventListener('keydown', onKeyDown);
+  const onKeyUp = (e: KeyboardEvent) => down.delete(e.code);
+  addEventListener('keydown', onKey);
   addEventListener('keyup', onKeyUp);
-  addEventListener('blur', onBlur);
   return {
-    held: (code) => held.has(code),
-    pressed: (code) => pressed.has(code),
+    isDown: (code: string) => down.has(code),
+    isPressed: (code: string) => pressed.has(code),
     endFrame() { pressed.clear(); },
-    dispose() {
-      removeEventListener('keydown', onKeyDown);
-      removeEventListener('keyup', onKeyUp);
-      removeEventListener('blur', onBlur);
-    },
   };
 }
 
-export function actionOf(code) {
-  if (CAST.has(code)) return ACTION_CAST;
-  if (REEL.has(code)) return ACTION_REEL;
-  if (SHOP.has(code)) return ACTION_SHOP;
-  if (UPGRADE.has(code)) return ACTION_UPGRADE;
-  if (START.has(code)) return ACTION_START;
-  if (RESTART.has(code)) return ACTION_RESTART;
-  return 0;
+export function actionOf(input: { isDown: (c: string) => boolean; isPressed: (c: string) => boolean }, code: number) {
+  if (code === ACTION_CAST) return input.isPressed('Space') || input.isPressed('KeyC');
+  if (code === ACTION_REEL) return input.isDown('KeyR') || input.isDown('ArrowUp') || input.isDown('KeyW');
+  if (code === ACTION_SHOP) return input.isPressed('KeyB');
+  if (code === ACTION_UPGRADE) return input.isPressed('KeyU');
+  if (code === ACTION_START) return input.isPressed('Enter');
+  if (code === ACTION_RESTART) return input.isPressed('KeyN');
+  return false;
 }

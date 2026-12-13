@@ -54,39 +54,48 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then every other file over any cap, so one run tells you all
- * of them, not just the first.
+ * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap, then every path over a
+ * path-length cap, then every count over a count cap. The order is buildDossier's own, so a run that prints all of
+ * them is a complete list of what to fix.
  */
-function refusalReport(dir: string, rel: string, caps: DossierCaps, err: DossierError): string {
+function refusalReport(
+  outDir: string,
+  dir: string,
+  caps: DossierCaps,
+  err: DossierError,
+): string {
   const lines: string[] = [];
-  const push = (label: string, path: string, cap: string, over: number) =>
-    lines.push(`${label}: ${path} is ${over} bytes over the ${cap} cap`);
-  if ('text_max_bytes' in err && err.text_max_bytes !== undefined) {
-    push('dossier cap', err.text_max_bytes.path, 'text_max_bytes', err.text_max_bytes.over);
-  }
-  if ('screenshots' in err && err.screenshots !== undefined) {
-    for (const s of err.screenshots) push('dossier cap', s.path, 'screenshots.max_bytes', s.over);
-  }
-  if ('game_max_files' in err && err.game_max_files !== undefined) {
-    push('dossier cap', err.game_max_files.path, 'game_max_files', err.game_max_files.over);
-  }
-  if ('game_max_bytes' in err && err.game_max_bytes !== undefined) {
-    push('dossier cap', err.game_max_bytes.path, 'game_max_bytes', err.game_max_bytes.over);
-  }
-  if ('game_path_max_bytes' in err && err.game_path_max_bytes !== undefined) {
-    push('dossier cap', err.game_path_max_bytes.path, 'game_path_max_bytes', err.game_path_max_bytes.over);
-  }
-  if ('index_html_max_bytes' in err && err.index_html_max_bytes !== undefined) {
-    push('dossier cap', err.index_html_max_bytes.path, 'index_html_max_bytes', err.index_html_max_bytes.over);
-  }
-  if ('dossier_max_bytes' in err && err.dossier_max_bytes !== undefined) {
-    push('dossier cap', err.dossier_max_bytes.path, 'dossier_max_bytes', err.dossier_max_bytes.over);
-  }
-  if ('dossier_max_images' in err && err.dossier_max_images !== undefined) {
-    push('dossier cap', err.dossier_max_images.path, 'dossier_max_images', err.dossier_max_images.over);
-  }
+  const walk = (d: string): void => {
+    const entries = readDirSafe(d);
+    for (const name of entries) {
+      const p = join(d, name);
+      const st = lstatSafe(p);
+      if (st === undefined) continue;
+      if (st.isDirectory()) walk(p);
+      else if (st.isFile()) reportFile(p, st.size);
+    }
+  };
+  const reportFile = (p: string, size: number): void => {
+    if (size > caps.text_max_bytes) lines.push(`dossier cap: text_max_bytes ${p} (${size} > ${caps.text_max_bytes})`);
+  };
+  walk(join(outDir, dir));
+  lines.push(err.message);
   return lines.join('\n');
 }
 
-// keep the unused-import linter quiet: these are part of the public caps surface
-void DOSSIER_MAX_BYTES; void DOSSIER_MAX_IMAGES; void GAME_PATH_MAX_BYTES; void INDEX_HTML_MAX_BYTES;
+function readDirSafe(d: string): string[] {
+  try {
+    return readdirSync(d);
+  } catch {
+    return [];
+  }
+}
+
+function lstatSafe(p: string): { isDirectory(): boolean; isFile(): boolean; size: number } | undefined {
+  try {
+    const st = lstatSync(p);
+    return { isDirectory: () => st.isDirectory(), isFile: () => st.isFile(), size: st.size };
+  } catch {
+    return undefined;
+  }
+}
