@@ -40,22 +40,15 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const push = (msg: string) => lines.push(msg);
-  push(`dossier cap: ${err.message}`);
-  const walk = (d: string, depth: number) => {
-    if (depth > 6) return;
-    let entries: string[] = [];
-    try { entries = readdirSync(d); } catch { return; }
-    for (const name of entries) {
-      const p = join(d, name);
-      try {
-        const st = lstatSync(p);
-        if (st.isDirectory()) { walk(p, depth + 1); continue; }
-        const bytes = st.size;
-        if (bytes > caps.text_max_bytes) push(`${p}: ${bytes} bytes over text_max_bytes ${caps.text_max_bytes}`);
-      } catch { /* skip */ }
+  const walk = (d: string, rel: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      const r = rel ? rel + '/' + e.name : e.name;
+      if (e.isDirectory()) walk(p, r);
+      else if (Buffer.byteLength(r) > caps.game_path_max_bytes) lines.push('game cap: path over ' + caps.game_path_max_bytes + ' bytes: ' + r);
     }
   };
-  walk(join(dir, label), 0);
+  walk(join(dir, label), '');
+  lines.push('dossier cap: ' + (err as Error).message);
   return lines.join('\n');
 }

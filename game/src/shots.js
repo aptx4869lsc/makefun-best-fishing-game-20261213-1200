@@ -11,19 +11,20 @@ export function stageShot(world, kind) {
     world.time = 12;
     world.hook.active = true;
     world.hook.depth = 120;
-    world.hook.y = ROD.tipY + 40 + world.hook.depth;
-    const f = world.fish[0];
-    if (f) { f.state = 2; f.x = world.hook.x; f.y = world.hook.y; }
+    world.hook.x = ROD.tipX;
+    world.hook.y = ROD.tipY + 120;
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.day = 2;
+    world.dayWorth = 34;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.total = 87;
+    world.dayWorth = 41;
+    world.totalWorth = 41;
+    world.caught = [{ name: 'Bass', value: 14, size: 30 }, { name: 'Catfish', value: 22, size: 38 }];
     return;
   }
 }
