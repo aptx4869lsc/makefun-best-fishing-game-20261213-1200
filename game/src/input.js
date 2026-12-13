@@ -13,45 +13,38 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput() {
-  const keys = new Set();
+  const down = new Set();
   const pressed = new Set();
-  const released = new Set();
-  const mouse = { x: 0, y: 0, down: false };
-  const wheel = { delta: 0 };
-
-  function onKeyDown(e) {
+  const onKey = (e) => {
     if (e.repeat) return;
-    keys.add(e.code);
-    pressed.add(e.code);
-    if (CAST.has(e.code)) e.preventDefault();
-  }
-  function onKeyUp(e) { keys.delete(e.code); released.add(e.code); }
-  function onMouseMove(e) { mouse.x = e.clientX; mouse.y = e.clientY; }
-  function onMouseDown(e) { mouse.down = true; pressed.add('Mouse' + e.button); }
-  function onMouseUp(e) { mouse.down = false; released.add('Mouse' + e.button); }
-  function onWheel(e) { wheel.delta += Math.sign(e.deltaY); e.preventDefault(); }
-
-  addEventListener('keydown', onKeyDown);
+    const code = e.code;
+    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
+    if (down.has(code)) return;
+    down.add(code);
+    pressed.add(code);
+  };
+  const onKeyUp = (e) => { down.delete(e.code); };
+  addEventListener('keydown', onKey);
   addEventListener('keyup', onKeyUp);
-  addEventListener('mousemove', onMouseMove);
-  addEventListener('mousedown', onMouseDown);
-  addEventListener('mouseup', onMouseUp);
-  addEventListener('wheel', onWheel, { passive: false });
-
+  const mouse = { x: 0, y: 0, down: false, clicked: false };
+  addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  addEventListener('mousedown', () => { mouse.down = true; mouse.clicked = true; });
+  addEventListener('mouseup', () => { mouse.down = false; });
   return {
-    keys, mouse, wheel,
-    down(code) { return keys.has(code); },
-    justPressed(code) { return pressed.has(code); },
-    justReleased(code) { return released.has(code); },
-    action(code) {
-      if (CAST.has(code)) return ACTION_CAST;
-      if (REEL.has(code)) return ACTION_REEL;
-      if (SHOP.has(code)) return ACTION_SHOP;
-      if (UPGRADE.has(code)) return ACTION_UPGRADE;
-      if (START.has(code)) return ACTION_START;
-      if (RESTART.has(code)) return ACTION_RESTART;
-      return 0;
+    down, pressed, mouse,
+    isDown(action) {
+      if (action === ACTION_CAST) return CAST.has([...down][0] ?? '');
+      return false;
     },
-    endFrame() { pressed.clear(); released.clear(); wheel.delta = 0; },
+    justPressed(action) {
+      if (action === ACTION_CAST) return [...pressed].some((c) => CAST.has(c));
+      if (action === ACTION_REEL) return [...pressed].some((c) => REEL.has(c));
+      if (action === ACTION_SHOP) return [...pressed].some((c) => SHOP.has(c));
+      if (action === ACTION_UPGRADE) return [...pressed].some((c) => UPGRADE.has(c));
+      if (action === ACTION_START) return [...pressed].some((c) => START.has(c));
+      if (action === ACTION_RESTART) return [...pressed].some((c) => RESTART.has(c));
+      return false;
+    },
+    endFrame() { pressed.clear(); mouse.clicked = false; },
   };
 }

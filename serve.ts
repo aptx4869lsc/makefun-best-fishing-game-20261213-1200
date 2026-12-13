@@ -18,15 +18,21 @@ const types: Record<string, string> = {
 };
 
 createServer((req, res) => {
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  let p = normalize(join(root, decodeURIComponent(url.pathname)));
-  if (!p.startsWith(root + sep)) { res.writeHead(403).end(); return; }
-  try {
-    const st = statSync(p);
-    if (!st.isFile()) { res.writeHead(404).end(); return; }
-    res.writeHead(200, { 'Content-Type': types[extname(p)] ?? 'application/octet-stream' });
-    createReadStream(p).pipe(res);
-  } catch {
-    res.writeHead(404).end();
+  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
+  let path = normalize(join(root, decodeURIComponent(url.pathname)));
+  if (!path.startsWith(root + sep) && path !== root) {
+    res.writeHead(403).end('forbidden');
+    return;
   }
-}).listen(port, () => console.log('http://localhost:' + port));
+  if (path === root) path = join(root, 'index.html');
+  try {
+    const stat = statSync(path);
+    if (!stat.isFile()) { res.writeHead(404).end('not found'); return; }
+    res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
+    createReadStream(path).pipe(res);
+  } catch {
+    res.writeHead(404).end('not found');
+  }
+}).listen(port, () => {
+  console.log(`Reel Debt serving at http://localhost:${port}`);
+});
