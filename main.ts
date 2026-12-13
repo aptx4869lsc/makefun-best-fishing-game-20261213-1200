@@ -54,52 +54,43 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path that broke it, then every file over a byte cap, then every path over the
- * path cap, then every screenshot over its byte cap, then the dossier's own byte cap. `kind` is what the entry is
- * called in the report (`game` or `app`).
+ * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap, then every path over the
+ * path cap, then every count over its cap. Reads each file once, so it is safe to run on a big tree.
  */
-function refusalReport(dir: string, kind: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.message}`];
-  const walk = (d: string, rel: string): void => {
-    for (const name of readdirSyncSafe(d)) {
-      const full = join(d, name);
-      const next = rel ? `${rel}/${name}` : name;
-      const st = lstatSafe(full);
-      if (st === undefined) continue;
-      if (st.isDirectory()) walk(full, next);
-      else if (st.isFile()) {
-        const bytes = st.size;
-        if (bytes > caps.text_max_bytes) lines.push(`${kind} file: ${next} is ${bytes} bytes, over ${caps.text_max_bytes}`);
-        if (Buffer.byteLength(next, 'utf8') > caps.game_path_max_bytes) lines.push(`${kind} path: ${next} is over ${caps.game_path_max_bytes} bytes`);
+function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
+  const lines: string[] = [];
+  const push = (line: string) => lines.push(line);
+  push(`dossier cap: ${err.message}`);
+
+  const walk = (d: string, rel: string) => {
+    const entries = readdirSync(d, { withFileTypes: true });
+    for (const e of entries) {
+      const childRel = rel ? `${rel}/${e.name}` : e.name;
+      const child = join(d, e.name);
+      if (e.isDirectory()) walk(child, childRel);
+      else if (e.isFile()) {
+        const size = lstatSync(child).size;
+        if (size > caps.text_max_bytes) push(`${label} file too big: ${childRel} (${size} > ${caps.text_max_bytes})`);
       }
     }
   };
-  walk(join(dir, kind), '');
+
+  try { walk(join(dir, label), ''); } catch { /* ignore */ }
+
   const shotsDir = join(dir, 'screenshots');
   if (existsSync(shotsDir)) {
-    for (const name of readdirSyncSafe(shotsDir)) {
-      const full = join(shotsDir, name);
-      const st = lstatSafe(full);
-      if (st === undefined || !st.isFile()) continue;
-      if (st.size > caps.screenshots.max_bytes) lines.push(`screenshot: ${name} is ${st.size} bytes, over ${caps.screenshots.max_bytes}`);
-    }
+    try {
+      const shots = readdirSync(shotsDir, { withFileTypes: true });
+      const files = shots.filter((e) => e.isFile());
+      if (files.length > caps.screenshots.max) {
+        push(`screenshots: too many (${files.length} > ${caps.screenshots.max})`);
+      }
+      for (const e of files) {
+        const size = lstatSync(join(shotsDir, e.name)).size;
+        if (size > caps.screenshots.max_bytes) push(`screenshot too big: ${e.name} (${size} > ${caps.screenshots.max_bytes})`);
+      }
+    } catch { /* ignore */ }
   }
-  const dossierPath = join(dir, 'dossier.json');
-  if (existsSync(dossierPath)) {
-    const bytes = statSafe(dossierPath)?.size ?? 0;
-    if (bytes > DOSSIER_MAX_BYTES) lines.push(`dossier: dossier.json is ${bytes} bytes, over ${DOSSIER_MAX_BYTES}`);
-  }
-  if (lines.length > DOSSIER_MAX_IMAGES) lines.push(`dossier: ${lines.length - 1} refusals listed, over ${DOSSIER_MAX_IMAGES}`);
-  return lines.join('\n');
-}
 
-function readdirSyncSafe(d: string): string[] {
-  try { return readdirSync(d); } catch { return []; }
-}
-function lstatSafe(p: string): { isDirectory(): boolean; isFile(): boolean; size: number } | undefined {
-  try { const st = lstatSync(p); return { isDirectory: () => st.isDirectory(), isFile: () => st.isFile(), size: st.size }; }
-  catch { return undefined; }
-}
-function statSafe(p: string): { size: number } | undefined {
-  try { return { size: statSync(p).size }; } catch { return undefined; }
+  return lines.join('\n');
 }

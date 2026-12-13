@@ -10,30 +10,34 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyN']);
+const RESTART = new Set(['KeyR', 'Enter']);
 
 export function createInput() {
-  const down = new Set();
   const pressed = new Set();
-  const onKey = (e) => {
-    if (e.repeat) return;
-    if (CAST.has(e.code)) pressed.add(ACTION_CAST);
-    if (REEL.has(e.code)) pressed.add(ACTION_REEL);
-    if (SHOP.has(e.code)) pressed.add(ACTION_SHOP);
-    if (UPGRADE.has(e.code)) pressed.add(ACTION_UPGRADE);
-    if (START.has(e.code)) pressed.add(ACTION_START);
-    if (RESTART.has(e.code)) pressed.add(ACTION_RESTART);
-    down.add(e.code);
-    e.preventDefault();
+  const justPressed = new Set();
+  const onKeyDown = (e) => {
+    if (!pressed.has(e.code)) justPressed.add(e.code);
+    pressed.add(e.code);
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   };
-  const onKeyUp = (e) => { down.delete(e.code); };
-  addEventListener('keydown', onKey);
+  const onKeyUp = (e) => pressed.delete(e.code);
+  addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
   return {
-    pressed() { const p = pressed; pressed = new Set(); return p; },
-    isDown(code) { return down.has(code); },
-    dispose() { removeEventListener('keydown', onKey); removeEventListener('keyup', onKeyUp); },
+    down(code) { return pressed.has(code); },
+    pressedThisFrame(code) { return justPressed.has(code); },
+    endFrame() { justPressed.clear(); },
+    actions() {
+      const a = {};
+      for (const code of justPressed) {
+        if (CAST.has(code)) a.cast = true;
+        if (REEL.has(code)) a.reel = true;
+        if (SHOP.has(code)) a.shop = true;
+        if (UPGRADE.has(code)) a.upgrade = true;
+        if (START.has(code)) a.start = true;
+        if (RESTART.has(code)) a.restart = true;
+      }
+      return a;
+    },
   };
 }
-
-let pressed = new Set();

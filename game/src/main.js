@@ -15,23 +15,28 @@ const seed = Number(params.get('seed') ?? 1);
 
 const input = createInput();
 const world = createWorld(seed);
-const renderer = createRenderer(canvas);
+const render = createRenderer(canvas);
 
-if (shot) stageShot(world, shot, seed);
+if (shot) {
+  stageShot(world, shot, seed);
+} else {
+  world.state = STATE_TITLE;
+}
 
-let acc = 0;
 let last = performance.now();
-
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    const actions = input.pressed();
-    step(world, actions, STEP);
-    acc -= STEP;
+  const actions = input.actions();
+  if (world.state === STATE_TITLE && actions.start) startDay(world);
+  if (world.state === STATE_PLAY) step(world, actions, dt);
+  if (world.state === STATE_SHOP && actions.shop) {
+    world.state = STATE_PLAY;
+    world.day++;
+    startDay(world);
   }
-  renderer.draw(world);
+  render(world);
+  input.endFrame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
