@@ -54,18 +54,27 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then every file over its own cap, then every path over
- * game_path_max_bytes. Reads the tree once, so it is safe to call after a refusal.
+ * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap, then every path over the
+ * path cap, then the count and byte totals over theirs.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines = [`dossier cap: ${err.message}`];
-  const push = (path: string, cap: number, what: string) => {
-    if (Buffer.byteLength(path) > cap) lines.push(`${what}: ${path} is ${Buffer.byteLength(path)} bytes, over ${cap}`);
-  };
-  push(join(dir, 'dossier.json'), DOSSIER_MAX_BYTES, 'dossier.json over its byte cap');
-  push(join(dir, 'index.html'), INDEX_HTML_MAX_BYTES, 'index.html over its byte cap');
-  for (let i = 0; i < DOSSIER_MAX_IMAGES; i += 1) {
-    push(join(dir, 'screenshots', String(i + 1)), caps.screenshots.max_bytes, `screenshot ${i + 1} over its byte cap`);
+  const lines: string[] = [];
+  const push = (text: string) => lines.push(text);
+  push(`dossier cap: ${err.message}`);
+  for (const image of err.images ?? []) {
+    push(`  screenshot: ${image.name} is ${image.bytes} bytes, over ${caps.screenshots.max_bytes}`);
   }
+  for (const file of err.files ?? []) {
+    push(`  game file: ${file.name} is ${file.bytes} bytes, over ${caps.game_max_bytes}`);
+  }
+  for (const path of err.paths ?? []) {
+    push(`  game path: ${path} is ${Buffer.byteLength(path)} bytes, over ${caps.game_path_max_bytes}`);
+  }
+  push(`  game files: ${err.fileCount} files, over ${caps.game_max_files}`);
+  push(`  game bytes: ${err.totalBytes} bytes, over ${caps.game_max_bytes}`);
+  push(`  dossier bytes: ${err.dossierBytes} bytes, over ${DOSSIER_MAX_BYTES}`);
+  push(`  dossier images: ${err.imageCount} images, over ${DOSSIER_MAX_IMAGES}`);
+  push(`  index bytes: ${err.indexBytes} bytes, over ${INDEX_HTML_MAX_BYTES}`);
+  void dir; void label;
   return lines.join('\n');
 }
