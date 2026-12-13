@@ -15,37 +15,35 @@ const RESTART = new Set(['KeyN']);
 export function createInput() {
   const down = new Set();
   const pressed = new Set();
-  const state = { actions: 0 };
-
-  function onKey(e) {
-    const code = e.code;
-    if (code === 'Tab' || code === 'Space') e.preventDefault();
-    if (!down.has(code)) pressed.add(code);
-    down.add(code);
-  }
-  function onKeyUp(e) {
-    down.delete(e.code);
-  }
-
-  addEventListener('keydown', onKey);
+  const onKeyDown = (e) => {
+    if (!down.has(e.code)) pressed.add(e.code);
+    down.add(e.code);
+    if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
+  };
+  const onKeyUp = (e) => down.delete(e.code);
+  addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
-
   return {
-    state,
-    poll() {
+    actions() {
       let a = 0;
-      if (pressed.has('Enter') || down.has('Enter')) a |= ACTION_START;
-      if (pressed.has('KeyN')) a |= ACTION_RESTART;
-      if (CAST.has('Space') && down.has('Space') || CAST.has('KeyC') && down.has('KeyC')) a |= ACTION_CAST;
-      if (REEL.has('KeyR') && down.has('KeyR') || REEL.has('ArrowUp') && down.has('ArrowUp') || REEL.has('KeyW') && down.has('KeyW')) a |= ACTION_REEL;
-      if (SHOP.has('KeyB') && down.has('KeyB')) a |= ACTION_SHOP;
-      if (UPGRADE.has('KeyU') && down.has('KeyU')) a |= ACTION_UPGRADE;
-      state.actions = a;
+      for (const code of pressed) {
+        if (CAST.has(code)) a |= ACTION_CAST;
+        if (REEL.has(code)) a |= ACTION_REEL;
+        if (SHOP.has(code)) a |= ACTION_SHOP;
+        if (UPGRADE.has(code)) a |= ACTION_UPGRADE;
+        if (START.has(code)) a |= ACTION_START;
+        if (RESTART.has(code)) a |= ACTION_RESTART;
+      }
       pressed.clear();
       return a;
     },
+    held() {
+      let a = 0;
+      if (down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW')) a |= ACTION_REEL;
+      return a;
+    },
     dispose() {
-      removeEventListener('keydown', onKey);
+      removeEventListener('keydown', onKeyDown);
       removeEventListener('keyup', onKeyUp);
     },
   };

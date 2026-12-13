@@ -11,42 +11,25 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') || 1);
+const seed = Number(params.get('seed') ?? 1);
 
 const world = createWorld(seed);
 const input = createInput();
 const render = createRenderer(canvas);
 
-if (shot) {
-  stageShot(world, shot, seed);
-  render(world);
-  document.getElementById('status').textContent = `shot:${shot}`;
-} else {
-  let last = 0;
-  let acc = 0;
-  function frame(t) {
-    const dt = Math.min(0.05, (t - last) / 1000 || 0);
-    last = t;
-    acc += dt;
-    while (acc >= STEP) {
-      const a = input.poll();
-      if (world.state === STATE_TITLE && (a & ACTION_START)) startDay(world);
-      else if (world.state === STATE_PLAY) step(world, STEP, a);
-      else if (world.state === STATE_SHOP) {
-        if (a & ACTION_UPGRADE) buy(world, 'rod2');
-        if (a & ACTION_SHOP) buy(world, 'bait2');
-        if (a & ACTION_START) {
-          world.day++;
-          if (world.day > 5) { world.state = STATE_OVER; }
-          else startDay(world);
-        }
-      } else if (world.state === STATE_OVER && (a & ACTION_RESTART)) {
-        Object.assign(world, createWorld(seed));
-      }
-      acc -= STEP;
+if (shot) stageShot(world, shot, seed);
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!shot) {
+    step(world, dt, input.actions());
+    if (world.state === STATE_SHOP && (input.actions() & ACTION_UPGRADE)) {
+      buy(world, 'rod2');
     }
-    render(world);
-    requestAnimationFrame(frame);
   }
+  render(world);
   requestAnimationFrame(frame);
 }
+requestAnimationFrame(frame);
