@@ -11,7 +11,8 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
+const seedParam = params.get('seed');
+const seed = seedParam ? Number(seedParam) || 1 : 1;
 
 const input = createInput();
 const world = createWorld(seed);
@@ -19,44 +20,23 @@ const renderer = createRenderer(canvas);
 
 if (shot) {
   stageShot(world, shot, seed);
-} else {
-  world.state = STATE_TITLE;
-}
-
-let last = performance.now();
-let acc = 0;
-
-function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.1);
-  last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    update();
-    acc -= STEP;
-  }
   renderer.draw(world, input);
-  endFrame(input);
+  document.getElementById('status').textContent = 'shot:' + shot;
+} else {
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    let acts = 0;
+    for (const code of input.keys) acts |= input.action(code);
+    if (input.justPressed('Enter')) acts |= ACTION_START;
+    if (input.justPressed('KeyN')) acts |= ACTION_RESTART;
+    if (input.mouse.down) acts |= ACTION_CAST;
+    if (input.wheel.delta) acts |= ACTION_REEL;
+    step(world, dt, acts, input);
+    renderer.draw(world, input);
+    endFrame(input);
+    requestAnimationFrame(frame);
+  }
   requestAnimationFrame(frame);
 }
-
-function update() {
-  if (world.state === STATE_TITLE) {
-    if (input.isPressed([ACTION_START])) startDay(world);
-    return;
-  }
-  if (world.state === STATE_OVER) {
-    if (input.isPressed([ACTION_RESTART])) startDay(world);
-    return;
-  }
-  if (world.state === STATE_SHOP) {
-    if (input.isPressed([ACTION_UPGRADE])) buy(world, 'rod2');
-    if (input.isPressed([ACTION_CAST])) startDay(world);
-    return;
-  }
-  if (input.isPressed([ACTION_CAST])) world.cast = true;
-  if (input.isPressed([ACTION_REEL])) world.reeling = true;
-  if (input.isPressed([ACTION_SHOP]) && world.hookDepth === 0) world.state = STATE_SHOP;
-  step(world, STEP);
-}
-
-requestAnimationFrame(frame);
