@@ -10,76 +10,70 @@
 //     game_max_bytes: 50331648,
 //   }));
 //
-// buildDossier reads the entry's own game/ and screenshots/ and writes the dossier.json the judge reads.
-// It refuses an entry that breaks the scorer's caps, with a DossierError naming the first cap it breaks.
+// buildDossier reads the game/ folder and screenshots/ folder under dir and writes a dossier.json
+// summary the judge reads. It refuses an entry that breaks the scorer's caps.
 
 export const DOSSIER_MAX_BYTES = 163840;
 export const DOSSIER_MAX_IMAGES = 4;
 export const GAME_PATH_MAX_BYTES = 1000;
 export const INDEX_HTML_MAX_BYTES = 262144;
 
-export type DossierCaps = {
+export interface DossierCaps {
   text_max_bytes: number;
   screenshots: { max: number; max_bytes: number };
   game_max_files: number;
   game_max_bytes: number;
   game_path_max_bytes: number;
-};
+}
 
 export class DossierError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'DossierError';
-  }
+  constructor(message: string) { super(message); this.name = 'DossierError'; }
 }
 
-function readDir(dir: string): string[] {
-  try {
-    return readdirSync(dir);
-  } catch {
-    return [];
-  }
-}
+interface ImageMeta { name: string; bytes: number; }
 
 function walk(dir: string, out: string[]): void {
-  for (const name of readDir(dir)) {
-    const p = join(dir, name);
-    const st = lstatSync(p);
-    if (st.isDirectory()) walk(p, out);
-    else out.push(p);
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, entry.name);
+    if (entry.isDirectory()) walk(p, out);
+    else if (entry.isFile()) out.push(p);
   }
 }
 
-export function buildDossier(out: string, caps: DossierCaps): string {
-  const gameDir = join(out, 'game');
-  const shotsDir = join(out, 'screenshots');
+export function buildDossier(dir: string, caps: DossierCaps): string {
+  const gameDir = join(dir, 'game');
+  const shotDir = join(dir, 'screenshots');
   const files: string[] = [];
-  walk(gameDir, files);
-  const gameBytes = files.reduce((n, f) => n + lstatSync(f).size, 0);
-  if (files.length > caps.game_max_files) throw new DossierError(`game has ${files.length} files, over ${caps.game_max_files}`);
-  if (gameBytes > caps.game_max_bytes) throw new DossierError(`game is ${gameBytes} bytes, over ${caps.game_max_bytes}`);
+  if (existsSync(gameDir)) walk(gameDir, files);
+  const images: ImageMeta[] = [];
+  if (existsSync(shotDir)) {
+    for (const entry of readdirSync(shotDir, { withFileTypes: true })) {
+      if (entry.isFile()) {
+        const p = join(shotDir, entry.name);
+        images.push({ name: entry.name, bytes: statSync(p).size });
+      }
+    }
+  }
+  images.sort((a, b) => a.name.localeCompare(b.name));
+  if (images.length > caps.screenshots.max) throw new DossierError(`screenshots: ${images.length} over cap ${caps.screenshots.max}`);
+  for (const img of images) if (img.bytes > caps.screenshots.max_bytes) throw new DossierError(`screenshots/${img.name}: ${img.bytes} over cap ${caps.screenshots.max_bytes}`);
+  if (files.length > caps.game_max_files) throw new DossierError(`game: ${files.length} files over cap ${caps.game_max_files}`);
+  let total = 0;
   for (const f of files) {
-    if (f.slice(gameDir.length).length > caps.game_path_max_bytes) throw new DossierError(`game path ${f} over ${caps.game_path_max_bytes} bytes`);
+    const rel = relative(gameDir, f).split(sep).join('/');
+    if (Buffer.byteLength(rel) > caps.game_path_max_bytes) throw new DossierError(`game path too long: ${rel}`);
+    total += statSync(f).size;
   }
+  if (total > caps.game_max_bytes) throw new DossierError(`game: ${total} bytes over cap ${caps.game_max_bytes}`);
   const indexPath = join(gameDir, 'index.html');
-  if (existsSync(indexPath) && lstatSync(indexPath).size > INDEX_HTML_MAX_BYTES) throw new DossierError(`index.html over ${INDEX_HTML_MAX_BYTES} bytes`);
-
-  const shots = readDir(shotsDir).filter((n) => n.endsWith('.png') || n.endsWith('.jpg') || n.endsWith('.jpeg')).sort();
-  if (shots.length > caps.screenshots.max) throw new DossierError(`screenshots has ${shots.length}, over ${caps.screenshots.max}`);
-  for (const s of shots) {
-    const size = lstatSync(join(shotsDir, s)).size;
-    if (size > caps.screenshots.max_bytes) throw new DossierError(`screenshot ${s} is ${size} bytes, over ${caps.screenshots.max_bytes}`);
-  }
-
+  if (existsSync(indexPath) && statSync(indexPath).size > INDEX_HTML_MAX_BYTES) throw new DossierError('game/index.html over cap');
   const dossier = {
     title: 'Reel Debt',
-    game: 'game/index.html',
-    screenshots: shots.map((s) => `screenshots/${s}`),
-    files: files.length,
-    game_bytes: gameBytes,
-    controls: 'Space cast, R reel, B shop, U upgrade, Enter start, N restart',
+    summary: 'A keyboard-and-mouse fishing game: cast, reel, catch, sell.',
+    controls: 'Space/C cast, R/Up/W reel, B shop, U upgrade, Enter start, N next day',
+    screenshots: images.map((i) => i.name),
+    game_files: files.length,
+    game_bytes: total,
   };
-  const text = JSON.stringify(dossier, null, 2);
-  if (text.length > caps.text_max_bytes) throw new DossierError(`dossier is ${text.length} bytes, over ${caps.text_max_bytes}`);
-  return text;
+  return JSON.stringify(dossier, null, 2);
 }

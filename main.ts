@@ -39,12 +39,6 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 }
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [];
-  const push = (msg: string) => lines.push(msg);
-  push(`dossier cap: ${err.message}`);
-  push(`game cap: ${label} over ${caps.game_path_max_bytes} bytes: ${err.path}`);
-  push(`screenshots cap: ${caps.screenshots.max} images, ${caps.screenshots.max_bytes} bytes each`);
-  push(`dossier cap: ${DOSSIER_MAX_BYTES} bytes, ${DOSSIER_MAX_IMAGES} images`);
-  push(`index.html cap: ${INDEX_HTML_MAX_BYTES} bytes`);
+  const lines: string[] = [`dossier cap: ${err.message}`];
   return lines.join('\n');
 }

@@ -11,36 +11,27 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seedParam = params.get('seed');
-const seed = seedParam ? Number(seedParam) || 1 : 1;
+const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput();
 const world = createWorld(seed);
-const renderer = createRenderer(canvas);
+const input = createInput();
+const render = createRenderer(canvas);
 
-if (shot) {
-  stageShot(world, shot, seed);
-  renderer.draw(world, input);
-  const status = document.getElementById('status');
-  status.textContent = `shot:${shot}`;
-  throw new Error('__SHOT_END__');
-}
+if (shot) stageShot(world, shot, seed);
 
 let last = performance.now();
-let acc = 0;
-
 function frame(now) {
-  requestAnimationFrame(frame);
-  let dt = (now - last) / 1000;
+  const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  if (dt > 0.25) dt = 0.25;
-  acc += dt;
-  while (acc >= STEP) {
-    step(world, input, STEP);
-    endFrame(input);
-    acc -= STEP;
+  if (!shot) {
+    if (world.state === STATE_TITLE && input.isPressed([[ACTION_START]])) startDay(world);
+    if (world.state === STATE_OVER && input.isPressed([[ACTION_RESTART]])) startDay(world);
+    if (world.state === STATE_PLAY && input.isPressed([[ACTION_SHOP]])) world.state = STATE_SHOP;
+    if (world.state === STATE_SHOP && input.isPressed([[ACTION_UPGRADE]])) world.state = STATE_PLAY;
+    step(world, input, dt);
   }
-  renderer.draw(world, input);
+  render(world);
+  endFrame(input);
+  requestAnimationFrame(frame);
 }
-
 requestAnimationFrame(frame);
