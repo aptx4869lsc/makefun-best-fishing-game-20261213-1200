@@ -13,27 +13,32 @@ const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
 export function createInput(canvas) {
-  const down = new Set();
-  const pressed = new Set();
-  const onKey = (e) => {
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
-    if (!down.has(e.code)) pressed.add(e.code);
-    down.add(e.code);
+  const input = {
+    actions: 0,
+    mouseX: 0,
+    mouseY: 0,
+    down: false,
+    endFrame() { this.actions = 0; },
   };
-  const onKeyUp = (e) => down.delete(e.code);
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onKeyUp);
-  return {
-    actions() {
-      let a = 0;
-      if (down.has('Space') || down.has('KeyC')) a |= ACTION_CAST;
-      if (down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW')) a |= ACTION_REEL;
-      if (pressed.has('KeyB')) a |= ACTION_SHOP;
-      if (pressed.has('KeyU')) a |= ACTION_UPGRADE;
-      if (pressed.has('Enter')) a |= ACTION_START;
-      if (pressed.has('KeyN')) a |= ACTION_RESTART;
-      return a;
-    },
-    endFrame() { pressed.clear(); },
-  };
+  function onKey(e) {
+    if (e.repeat) return;
+    if (CAST.has(e.code)) input.actions |= ACTION_CAST;
+    if (REEL.has(e.code)) input.actions |= ACTION_REEL;
+    if (SHOP.has(e.code)) input.actions |= ACTION_SHOP;
+    if (UPGRADE.has(e.code)) input.actions |= ACTION_UPGRADE;
+    if (START.has(e.code)) input.actions |= ACTION_START;
+    if (RESTART.has(e.code)) input.actions |= ACTION_RESTART;
+  }
+  function onMouseMove(e) {
+    const rect = canvas.getBoundingClientRect();
+    input.mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+    input.mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
+  }
+  function onMouseDown(e) { input.down = true; onMouseMove(e); }
+  function onMouseUp(e) { input.down = false; }
+  window.addEventListener('keydown', onKey);
+  canvas.addEventListener('mousemove', onMouseMove);
+  canvas.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mouseup', onMouseUp);
+  return input;
 }

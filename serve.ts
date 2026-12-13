@@ -1,5 +1,5 @@
-import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createReadStream, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,31 +12,23 @@ const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
 };
 
-createServer((req, res) => {
-  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
-  const rel = normalize(decodeURIComponent(url.pathname));
-  if (rel.startsWith('..') || rel.includes(`${sep}..`)) {
-    res.writeHead(403).end('forbidden');
-    return;
-  }
-  const file = join(root, rel);
+const server = createServer((req, res) => {
+  const url = req.url ?? '/';
+  const path = normalize(join(root, '.' + url.split('?')[0]));
+  if (!path.startsWith(root + sep) && path !== root) { res.writeHead(403).end(); return; }
   try {
-    if (statSync(file).isDirectory()) {
-      serve(file + '/index.html', res);
-      return;
-    }
-    serve(file, res);
+    const stat = statSync(path);
+    if (stat.isDirectory()) { res.writeHead(403).end(); return; }
+    res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
+    createReadStream(path).pipe(res);
   } catch {
     res.writeHead(404).end('not found');
   }
-}).listen(port, () => {
-  console.log(`Reel Debt serving on http://localhost:${port}`);
 });
 
-function serve(file: string, res: import('node:http').ServerResponse) {
-  const ext = extname(file);
-  res.writeHead(200, { 'content-type': types[ext] ?? 'application/octet-stream' });
-  createReadStream(file).pipe(res);
-}
+server.listen(port, () => console.log(`serving ${root} at http://localhost:${port}`));
