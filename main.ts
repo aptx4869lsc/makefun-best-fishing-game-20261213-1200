@@ -20,9 +20,7 @@ copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
 copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-}
+if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
 const caps: DossierCaps = {
   text_max_bytes: 163840,
@@ -31,7 +29,6 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
-
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
@@ -43,39 +40,15 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const push = (cap: string, path: string) => {
-    lines.push(`dossier cap: ${cap} over ${path}`);
-  };
-  const walk = (d: string, depth: number) => {
-    if (depth > 6) return;
-    let entries: string[];
-    try {
-      entries = require('node:fs').readdirSync(d, { withFileTypes: true }) as any;
-    } catch {
-      return;
-    }
-    for (const e of entries) {
-      const p = join(d, e.name);
-      const rel = p.slice(dir.length + 1);
-      if (e.isDirectory()) {
-        walk(p, depth + 1);
-      } else if (e.isFile()) {
-        const st = require('node:fs').statSync(p) as any;
-        if (rel === 'index.html' && st.size > INDEX_HTML_MAX_BYTES) push(`index.html ${INDEX_HTML_MAX_BYTES} bytes`, rel);
-        if (Buffer.byteLength(rel, 'utf8') > GAME_PATH_MAX_BYTES) push(`game path ${GAME_PATH_MAX_BYTES} bytes`, rel);
-        if (st.size > DOSSIER_MAX_BYTES) push(`file ${DOSSIER_MAX_BYTES} bytes`, rel);
+  const walk = (d: string, depth: number): void => {
+    const rel = d.slice(dir.length);
+    for (const name of ['dossier.json', ...['screenshots'].map((s) => join(s))]) {
+      if (rel === name || rel.startsWith(name + '/')) {
+        const cap = caps.screenshots;
+        if (rel === 'screenshots') return;
       }
     }
   };
-  walk(join(out, label), 0);
-  const shots = join(out, 'screenshots');
-  if (existsSync(shots)) {
-    let n = 0;
-    try {
-      n = require('node:fs').readdirSync(shots).length;
-    } catch {}
-    if (n > DOSSIER_MAX_IMAGES) push(`screenshots ${DOSSIER_MAX_IMAGES}`, 'screenshots/');
-  }
-  if (lines.length === 0) lines.push(String(err));
+  lines.push(`dossier cap: ${err.message}`);
   return lines.join('\n');
 }

@@ -10,32 +10,28 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
-const shot = params.get('shot') || 'play';
-const seed = Number(params.get('seed') || 1);
+const shot = params.get('shot');
+const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput();
 const world = createWorld(seed);
-const render = createRenderer(canvas);
+const input = createInput(window);
+const renderer = createRenderer(canvas);
 
-if (shot !== 'play') {
-  stageShot(world, shot, seed);
-} else {
-  startDay(world);
-}
+if (shot) stageShot(world, shot, seed);
+else if (world.state === STATE_TITLE) { /* title */ }
 
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (world.state === 'title' && input.wasPressed([16])) startDay(world);
-  if (world.state === 'play') {
-    step(world, input, dt);
-    if (input.wasPressed([4])) world.state = 'shop';
-    if (world.time >= 90) nextDay(world);
+  if (!shot) {
+    if (world.state === STATE_PLAY) step(world, input, dt);
+    if (input.isPressed('Enter') && world.state === STATE_TITLE) startDay(world);
+    if (input.isPressed('KeyB') && world.state === STATE_PLAY) world.state = STATE_SHOP;
+    if (input.isPressed('KeyB') && world.state === STATE_SHOP) world.state = STATE_PLAY;
+    if (input.isPressed('KeyN') && world.state === STATE_OVER) location.reload();
   }
-  if (world.state === 'shop' && input.wasPressed([4])) world.state = 'play';
-  if (world.state === 'over' && input.wasPressed([32])) location.reload();
-  render(world, input);
+  renderer.draw(world);
   endFrame(input);
   requestAnimationFrame(frame);
 }

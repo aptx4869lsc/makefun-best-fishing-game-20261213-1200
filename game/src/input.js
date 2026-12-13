@@ -12,21 +12,21 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput() {
+export function createInput(target) {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e) => {
-    const code = e.code;
-    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
-    if (!down.has(code)) pressed.add(code);
-    down.add(code);
+  const onKeyDown = (e) => {
+    if (e.repeat) return;
+    down.add(e.code);
+    pressed.add(e.code);
+    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code)) e.preventDefault();
   };
-  const onUp = (e) => { down.delete(e.code); };
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onUp);
+  const onKeyUp = (e) => { down.delete(e.code); };
+  target.addEventListener('keydown', onKeyDown);
+  target.addEventListener('keyup', onKeyUp);
   return {
-    isDown: (codes) => codes.some((c) => down.has(c)),
-    wasPressed: (codes) => codes.some((c) => pressed.has(c)),
-    endFrame: () => pressed.clear(),
+    isDown(code) { return down.has(code); },
+    isPressed(code) { return pressed.has(code); },
+    endFrame() { pressed.clear(); },
   };
 }
