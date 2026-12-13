@@ -12,25 +12,28 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(target) {
-  const state = { actions: 0, down: new Set() };
-  const onKey = (e) => {
-    const down = e.type === 'keydown';
-    if (down) state.down.add(e.code); else state.down.delete(e.code);
-    let a = 0;
-    if (CAST.has(e.code)) a |= ACTION_CAST;
-    if (REEL.has(e.code)) a |= ACTION_REEL;
-    if (SHOP.has(e.code)) a |= ACTION_SHOP;
-    if (UPGRADE.has(e.code)) a |= ACTION_UPGRADE;
-    if (START.has(e.code)) a |= ACTION_START;
-    if (RESTART.has(e.code)) a |= ACTION_RESTART;
-    if (down && a) { state.actions |= a; e.preventDefault(); }
+export function createInput() {
+  const held = new Set();
+  const pressed = new Set();
+  const onKeyDown = (e) => {
+    if (e.repeat) return;
+    const code = e.code;
+    if (CAST.has(code)) pressed.add(ACTION_CAST);
+    if (REEL.has(code)) held.add(ACTION_REEL);
+    if (SHOP.has(code)) pressed.add(ACTION_SHOP);
+    if (UPGRADE.has(code)) pressed.add(ACTION_UPGRADE);
+    if (START.has(code)) pressed.add(ACTION_START);
+    if (RESTART.has(code)) pressed.add(ACTION_RESTART);
+    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
   };
-  target.addEventListener('keydown', onKey);
-  target.addEventListener('keyup', onKey);
+  const onKeyUp = (e) => {
+    if (REEL.has(e.code)) held.delete(ACTION_REEL);
+  };
+  addEventListener('keydown', onKeyDown);
+  addEventListener('keyup', onKeyUp);
   return {
-    state,
-    poll() { const a = state.actions; state.actions = 0; return a; },
-    isDown(code) { return state.down.has(code); },
+    consumePressed() { const p = pressed; pressed = new Set(); return p; },
+    isHeld(action) { return held.has(action); },
+    dispose() { removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); },
   };
 }
