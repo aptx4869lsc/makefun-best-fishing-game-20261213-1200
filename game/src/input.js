@@ -12,22 +12,39 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput() {
-  const down = new Set();
-  const pressed = new Set();
-  const codes = { cast: CAST, reel: REEL, shop: SHOP, upgrade: UPGRADE, start: START, restart: RESTART };
-  function onKey(e, add) {
-    const set = codes[e.code];
-    if (!set) return;
-    e.preventDefault();
-    if (add) { if (!down.has(e.code)) pressed.add(e.code); down.add(e.code); }
-    else { down.delete(e.code); }
+export function createInput(canvas) {
+  const keys = new Set();
+  const mouse = { x: 0, y: 0, down: false };
+  let actions = 0;
+
+  function onKey(e) {
+    if (e.code === 'Space' || e.code === 'Enter') e.preventDefault();
+    if (e.type === 'keydown') keys.add(e.code); else keys.delete(e.code);
+    if (CAST.has(e.code)) actions |= ACTION_CAST;
+    if (REEL.has(e.code)) actions |= ACTION_REEL;
+    if (SHOP.has(e.code)) actions |= ACTION_SHOP;
+    if (UPGRADE.has(e.code)) actions |= ACTION_UPGRADE;
+    if (START.has(e.code)) actions |= ACTION_START;
+    if (RESTART.has(e.code)) actions |= ACTION_RESTART;
   }
-  addEventListener('keydown', (e) => onKey(e, true));
-  addEventListener('keyup', (e) => onKey(e, false));
+
+  function onMouse(e) {
+    const r = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
+    mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
+    if (e.type === 'mousedown') { mouse.down = true; actions |= ACTION_CAST; }
+    if (e.type === 'mouseup') mouse.down = false;
+  }
+
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKey);
+  canvas.addEventListener('mousedown', onMouse);
+  canvas.addEventListener('mousemove', onMouse);
+  canvas.addEventListener('mouseup', onMouse);
+
   return {
-    down(action) { const set = codes[action]; for (const c of down) if (set.has(c)) return true; return false; },
-    pressed(action) { const set = codes[action]; for (const c of pressed) if (set.has(c)) return true; return false; },
-    endFrame() { pressed.clear(); },
+    get actions() { return actions; },
+    get mouse() { return mouse; },
+    endFrame() { actions = 0; },
   };
 }
