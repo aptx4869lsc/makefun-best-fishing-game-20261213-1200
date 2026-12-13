@@ -11,17 +11,19 @@ export function stageShot(world, kind) {
     world.time = 12;
     world.hook.active = true;
     world.hook.depth = 120;
-    world.hook.y = ROD.tipY + 30 + world.hook.depth;
+    world.hook.y = ROD.tipY + 40 + world.hook.depth;
+    const f = world.fish[0];
+    if (f) { f.state = 2; f.x = world.hook.x; f.y = world.hook.y; }
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
+    world.day = 2;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.caught = [{ name: 'Sturgeon', value: 40 }, { name: 'Bass', value: 9 }];
-    world.log = [{ name: 'Sturgeon', value: 40, day: 1 }, { name: 'Bass', value: 9, day: 1 }];
+    world.total = 87;
     return;
   }
 }
