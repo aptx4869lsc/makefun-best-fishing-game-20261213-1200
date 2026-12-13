@@ -10,39 +10,42 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
-  const held = new Set();
+export function createInput() {
+  const down = new Set();
   const pressed = new Set();
-  const onKeyDown = (e) => {
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
-    if (!e.repeat) pressed.add(e.code);
-    held.add(e.code);
-  };
-  const onKeyUp = (e) => held.delete(e.code);
-  const onMouseDown = (e) => { pressed.add('Mouse' + e.button); held.add('Mouse' + e.button); };
-  const onMouseUp = (e) => held.delete('Mouse' + e.button);
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  canvas.addEventListener('mousedown', onMouseDown);
-  window.addEventListener('mouseup', onMouseUp);
+  const state = { actions: 0 };
+
+  function onKey(e) {
+    const code = e.code;
+    if (code === 'Tab' || code === 'Space') e.preventDefault();
+    if (!down.has(code)) pressed.add(code);
+    down.add(code);
+  }
+
+  function onKeyUp(e) { down.delete(e.code); }
+
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onKeyUp);
+
   return {
-    held: new Set([...CAST, ...REEL, ...SHOP, ...UPGRADE, ...START, ...RESTART].map(() => 0)),
-    actions() {
-      const a = 0;
-      if (pressedHas(pressed, CAST)) a |= ACTION_CAST;
-      if (pressedHas(pressed, REEL)) a |= ACTION_REEL;
-      if (pressedHas(pressed, SHOP)) a |= ACTION_SHOP;
-      if (pressedHas(pressed, UPGRADE)) a |= ACTION_UPGRADE;
-      if (pressedHas(pressed, START)) a |= ACTION_START;
-      if (pressedHas(pressed, RESTART)) a |= ACTION_RESTART;
-      return a;
-    },
+    state,
     endFrame() { pressed.clear(); },
+    isDown(code) { return down.has(code); },
+    isPressed(code) { return pressed.has(code); },
+    consume(action) {
+      let out = false;
+      if (action === ACTION_CAST && (pressed.has('Space') || pressed.has('KeyC'))) out = true;
+      if (action === ACTION_REEL && (pressed.has('KeyR') || pressed.has('ArrowUp') || pressed.has('KeyW'))) out = true;
+      if (action === ACTION_SHOP && pressed.has('KeyB')) out = true;
+      if (action === ACTION_UPGRADE && pressed.has('KeyU')) out = true;
+      if (action === ACTION_START && pressed.has('Enter')) out = true;
+      if (action === ACTION_RESTART && pressed.has('KeyR') && e_shift) out = true;
+      return out;
+    },
   };
 }
-function pressedHas(set, codes) {
-  for (const c of codes) if (set.has(c)) return true;
-  return false;
-}
+
+let e_shift = false;
+addEventListener('keydown', (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') e_shift = true; });
+addEventListener('keyup', (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') e_shift = false; });

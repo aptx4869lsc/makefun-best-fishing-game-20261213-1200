@@ -40,34 +40,19 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const walk = (d: string) => {
-    for (const name of readdirSafe(d)) {
-      const p = join(d, name);
-      const st = statSafe(p);
-      if (!st) continue;
-      if (st.isDirectory()) walk(p);
-      else checkFile(p);
+  const walk = (d: string, rel: string) => {
+    const entries = readdirSync(d, { withFileTypes: true });
+    for (const e of entries) {
+      const p = join(d, e.name);
+      const r = rel ? rel + '/' + e.name : e.name;
+      if (e.isDirectory()) walk(p, r);
+      else {
+        const bytes = lstatSync(p).size;
+        if (bytes > caps.text_max_bytes) lines.push('dossier cap: ' + r + ' over text_max_bytes ' + caps.text_max_bytes);
+      }
     }
   };
-  const checkFile = (p: string) => {
-    const rel = p.slice(dir.length + 1);
-    if (rel.length > GAME_PATH_MAX_BYTES) lines.push(`dossier cap: ${rel} over game_path_max_bytes ${GAME_PATH_MAX_BYTES}`);
-    if (rel === 'index.html' && sizeOf(p) > INDEX_HTML_MAX_BYTES) lines.push(`dossier cap: index.html over index_html_max_bytes ${INDEX_HTML_MAX_BYTES}`);
-  };
-  walk(dir);
-  if (err.message) lines.push(`dossier cap: ${err.message}`);
-  return lines.join('\n') || 'dossier cap: unknown refusal';
+  walk(dir, label);
+  lines.push('dossier cap: ' + err.message);
+  return lines.join('\n');
 }
-
-function readdirSafe(p: string): string[] {
-  try { return readdirSync(p); } catch { return []; }
-}
-function statSafe(p: string) {
-  try { return statSync(p); } catch { return null; }
-}
-function sizeOf(p: string): number {
-  const st = statSafe(p);
-  return st ? st.size : 0;
-}
-
-import { readdirSync, statSync } from 'node:fs';
