@@ -12,35 +12,33 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(target) {
+export function createInput(canvas) {
+  const keys = new Set();
   const pressed = new Set();
-  const once = new Set();
   const onKeyDown = (e) => {
-    if (e.repeat) return;
-    pressed.add(e.code);
-    if (CAST.has(e.code)) once.add(ACTION_CAST);
-    if (REEL.has(e.code)) once.add(ACTION_REEL);
-    if (SHOP.has(e.code)) once.add(ACTION_SHOP);
-    if (UPGRADE.has(e.code)) once.add(ACTION_UPGRADE);
-    if (START.has(e.code)) once.add(ACTION_START);
-    if (RESTART.has(e.code)) once.add(ACTION_RESTART);
+    if (!keys.has(e.code)) pressed.add(e.code);
+    keys.add(e.code);
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   };
-  const onKeyUp = (e) => pressed.delete(e.code);
-  target.addEventListener('keydown', onKeyDown);
-  target.addEventListener('keyup', onKeyUp);
+  const onKeyUp = (e) => keys.delete(e.code);
+  addEventListener('keydown', onKeyDown);
+  addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('click', () => pressed.add('Space'));
   return {
-    isDown(action) {
-      if (action === ACTION_CAST) return pressed.has('Space') || pressed.has('KeyC');
-      if (action === ACTION_REEL) return pressed.has('KeyR') || pressed.has('ArrowUp') || pressed.has('KeyW');
-      return false;
-    },
+    down(code) { return keys.has(code); },
     take(action) {
-      if (once.delete(action)) return true;
-      return false;
+      let hit = false;
+      for (const code of pressed) {
+        const sets = [CAST, REEL, SHOP, UPGRADE, START, RESTART];
+        const idx = sets.findIndex((s) => s.has(code));
+        if (idx >= 0 && (action & (1 << idx))) hit = true;
+      }
+      pressed.clear();
+      return hit;
     },
     dispose() {
-      target.removeEventListener('keydown', onKeyDown);
-      target.removeEventListener('keyup', onKeyUp);
+      removeEventListener('keydown', onKeyDown);
+      removeEventListener('keyup', onKeyUp);
     },
   };
 }
