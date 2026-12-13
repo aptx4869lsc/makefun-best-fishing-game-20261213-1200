@@ -10,26 +10,19 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.cast = true;
-    world.hook.inWater = true;
-    world.hook.y = 300;
+    world.hookY = 300;
     const f = world.fish[0];
-    if (f) {
-      f.state = 1;
-      f.x = world.hook.x;
-      f.y = world.hook.y;
-      world.bite = f;
-      world.biteTimer = 0.8;
-    }
+    if (f) { f.state = 2; f.x = ROD.tipX; f.y = 300; }
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
+    world.dayWorth = 34;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.caught = world.fish.slice(0, 4);
-    world.dayValue = world.caught.reduce((s, f) => s + f.value, 0);
+    world.log = ['Day 1: caught Bass worth $9', 'Day 1 dock fee $5, day worth $9', 'Day 2: caught Catfish worth $14', 'Out of money'];
     return;
   }
 }

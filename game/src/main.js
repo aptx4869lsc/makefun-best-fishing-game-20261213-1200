@@ -11,25 +11,24 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
+const seed = Number(params.get('seed') || 1);
 
-const input = createInput();
 const world = createWorld(seed);
+const input = createInput(window);
 const render = createRenderer(canvas);
 
 if (shot) stageShot(world, shot, seed);
+else startDay(world);
 
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.1);
-  last = now;
-  const pressed = input.pressedActions();
-  const held = input.heldActions();
-  const actions = pressed | held;
-  if (world.state === STATE_SHOP && (pressed & ACTION_UPGRADE)) {
-    buy(world, 'rod2');
+let last = 0;
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000 || 0);
+  last = t;
+  if (!shot) {
+    step(world, input);
+    if (input.shop && world.state === STATE_PLAY) world.state = STATE_SHOP;
+    if (input.start && world.state === STATE_SHOP) startDay(world);
   }
-  step(world, actions);
   render(world);
   requestAnimationFrame(frame);
 }

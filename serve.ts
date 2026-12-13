@@ -14,23 +14,12 @@ const types: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
 };
 
 createServer((req, res) => {
-  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
-  let path = normalize(join(root, decodeURIComponent(url.pathname)));
-  if (!path.startsWith(root + sep) && path !== root) {
-    res.writeHead(403).end('forbidden');
-    return;
-  }
-  try {
-    const stat = statSync(path);
-    if (stat.isDirectory()) path = join(path, 'index.html');
-    res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
-    createReadStream(path).pipe(res);
-  } catch {
-    res.writeHead(404).end('not found');
-  }
-}).listen(port, () => {
-  console.log(`Reel Debt serving on http://localhost:${port}`);
-});
+  const url = decodeURIComponent(req.url ?? '/');
+  const path = normalize(join(root, url.split('?')[0]));
+  if (!path.startsWith(root + sep)) { res.writeHead(403).end(); return; }
+  createReadStream(path).on('error', () => { res.writeHead(404).end(); }).pipe(res);
+}).listen(port, () => console.log(`Serving ${root} at http://localhost:${port}`));

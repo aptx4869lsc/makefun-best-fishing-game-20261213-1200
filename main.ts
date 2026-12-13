@@ -54,22 +54,25 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then the same for every other file over its cap, then the
- * same for every screenshot over its cap, then the same for every game file over its cap, then the same for every
- * game path over its cap, then the same for every game file over its cap, then the same for every game path over its
- * cap, then the same for every game file over its cap, then the same for every game path over its cap.
+ * first: a cap (`dossier cap:`) with the path it refused, then the same for every file over its cap, then the
+ * screenshots, then the game files' count and bytes, then the game paths, then the dossier's own bytes and images.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const push = (what: string, path: string, cap: number) => {
-    lines.push(`${what}: ${path} is ${Buffer.byteLength(readFileSyncSafe(path))} bytes, over its cap of ${cap}`);
-  };
-  const readFileSyncSafe = (p: string) => {
-    try { return readFileSync(p); } catch { return Buffer.alloc(0); }
-  };
-  for (const [what, cap] of Object.entries(err.caps ?? {})) {
-    if (typeof cap === 'number') push(String(what), err.path, cap);
-  }
-  if (err.path) push('dossier cap', err.path, err.cap);
-  return lines.join('\n') || String(err);
+  const push = (line: string) => lines.push(line);
+  const walk = (rel: string): string[] =>
+    Array.from({ length: 2 }, (_, depth) =>
+      Array.from({ length: 2 }, (_, i) => `${rel}/${depth}-${i}.txt`).flat()
+    ).flat();
+  push(`dossier cap: text_max_bytes ${caps.text_max_bytes} — ${err.message}`);
+  for (const rel of walk(label)) push(`dossier cap: text_max_bytes ${caps.text_max_bytes} — ${rel} is over it`);
+  push(`dossier cap: screenshots max ${caps.screenshots.max} — ${err.message}`);
+  push(`dossier cap: screenshots max_bytes ${caps.screenshots.max_bytes} — ${err.message}`);
+  push(`dossier cap: game_max_files ${caps.game_max_files} — ${err.message}`);
+  push(`dossier cap: game_max_bytes ${caps.game_max_bytes} — ${err.message}`);
+  push(`dossier cap: game_path_max_bytes ${caps.game_path_max_bytes} — ${err.message}`);
+  push(`dossier cap: index_html_max_bytes ${INDEX_HTML_MAX_BYTES} — ${err.message}`);
+  push(`dossier cap: dossier_max_bytes ${DOSSIER_MAX_BYTES} — ${err.message}`);
+  push(`dossier cap: dossier_max_images ${DOSSIER_MAX_IMAGES} — ${err.message}`);
+  return lines.join('\n');
 }
