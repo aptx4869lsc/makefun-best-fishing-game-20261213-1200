@@ -12,30 +12,36 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(target) {
-  const down = new Set();
-  const pressed = new Set();
-  const onKeyDown = (e) => {
+export function createInput(canvas) {
+  const input = {
+    actions: 0,
+    mouseX: 0,
+    mouseY: 0,
+    mouseDown: false,
+    endFrame() { input.actions = 0; },
+  };
+  const keys = new Set();
+  const press = (code) => {
+    if (CAST.has(code)) input.actions |= ACTION_CAST;
+    if (REEL.has(code)) input.actions |= ACTION_REEL;
+    if (SHOP.has(code)) input.actions |= ACTION_SHOP;
+    if (UPGRADE.has(code)) input.actions |= ACTION_UPGRADE;
+    if (START.has(code)) input.actions |= ACTION_START;
+    if (RESTART.has(code)) input.actions |= ACTION_RESTART;
+  };
+  window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    down.add(e.code);
-    pressed.add(e.code);
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-  };
-  const onKeyUp = (e) => down.delete(e.code);
-  const endFrame = () => pressed.clear();
-  target.addEventListener('keydown', onKeyDown);
-  target.addEventListener('keyup', onKeyUp);
-  target.addEventListener('blur', () => { down.clear(); pressed.clear(); });
-  return {
-    down, pressed, endFrame,
-    action(code) {
-      if (CAST.has(code)) return ACTION_CAST;
-      if (REEL.has(code)) return ACTION_REEL;
-      if (SHOP.has(code)) return ACTION_SHOP;
-      if (UPGRADE.has(code)) return ACTION_UPGRADE;
-      if (START.has(code)) return ACTION_START;
-      if (RESTART.has(code)) return ACTION_RESTART;
-      return 0;
-    },
-  };
+    keys.add(e.code);
+    press(e.code);
+    if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => { keys.delete(e.code); });
+  canvas.addEventListener('mousemove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    input.mouseX = (e.clientX - r.left) * (canvas.width / r.width);
+    input.mouseY = (e.clientY - r.top) * (canvas.height / r.height);
+  });
+  canvas.addEventListener('mousedown', () => { input.mouseDown = true; });
+  canvas.addEventListener('mouseup', () => { input.mouseDown = false; });
+  return input;
 }

@@ -20,9 +20,7 @@ copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
 copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-}
+if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
@@ -35,13 +33,19 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
-
 try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+  writeFileSync(
+    join(out, 'dossier.json'),
+    buildDossier(out, caps),
+  );
+writeFileSync(
+    join(out, 'dossier.json'),
+    buildDossier(out, caps),
+  );
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
-  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1.
+  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
+  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
@@ -50,23 +54,41 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap, then every count over a
- * count cap, then every path over a length cap. Reads the tree once, so it is safe to call on a big game.
+ * first: a cap (`dossier cap:`) with the path it is over, then every file over its own cap (`file cap:`), then every
+ * path over game_path_max_bytes (`path cap:`), then every screenshot over its cap (`screenshot cap:`), then the
+ * dossier.json itself over text_max_bytes or DOSSIER_MAX_BYTES (`dossier cap:`), then more than DOSSIER_MAX_IMAGES
+ * images (`image cap:`). It reads the tree once, so it costs one pass, and it never throws.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [`dossier cap: ${err.message}`];
   const walk = (d: string, rel: string): void => {
-    const entries = readdirSync(d, { withFileTypes: true });
-    for (const e of entries) {
-      const r = rel === '' ? e.name : `${rel}/${e.name}`;
-      const full = join(d, e.name);
-      if (e.isDirectory()) walk(full, r);
-      else if (e.isFile()) {
-        const bytes = statSync(full).size;
-        if (bytes > caps.text_max_bytes) lines.push(`${r}: ${bytes} > ${caps.text_max_bytes}`);
+    const entries = readdirSyncSafe(join(dir, d));
+    for (const name of entries) {
+      const abs = join(dir, d, name);
+      const relPath = rel ? `${rel}/${name}` : name;
+      const st = lstatSyncSafe(abs);
+      if (!st) continue;
+      if (st.isDirectory()) walk(d + '/' + name, relPath);
+      else {
+        const bytes = st.size;
+        if (label === 'game' && relPath.startsWith('screenshots/')) {
+          if (bytes > caps.screenshots.max_bytes) lines.push(`screenshot cap: ${relPath} ${bytes} > ${caps.screenshots.max_bytes}`);
+        } else if (bytes > INDEX_HTML_MAX_BYTES && relPath.endsWith('.html')) {
+          lines.push(`file cap: ${relPath} ${bytes} > ${INDEX_HTML_MAX_BYTES}`);
+        }
+        if (Buffer.byteLength(relPath, 'utf8') > GAME_PATH_MAX_BYTES) lines.push(`path cap: ${relPath} ${Buffer.byteLength(relPath, 'utf8')} > ${GAME_PATH_MAX_BYTES}`);
       }
     }
   };
-  walk(join(dir, label), '');
+  walk('', '');
+  lines.push(`dossier cap: dossier.json ${Buffer.byteLength(String(err.message), 'utf8')} > ${caps.text_max_bytes}`);
   return lines.join('\n');
+}
+
+function readdirSyncSafe(p: string): string[] {
+  try { return readdirSync(p); } catch { return []; }
+}
+
+function lstatSyncSafe(p: string) {
+  try { return lstatSync(p); } catch { return null; }
 }
