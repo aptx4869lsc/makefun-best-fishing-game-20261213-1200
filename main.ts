@@ -34,14 +34,8 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
-  writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
-writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
+  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
@@ -54,23 +48,54 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then the file's size, then the cap's own number.
+ * first: a cap (`dossier cap:`) with the path it is over, then the file's size in bytes and the cap's number.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.path} over ${err.cap} (${err.limit})`];
-  const walk = (d: string, label: string): void => {
-    const entries = readdirSync(d, { withFileTypes: true });
-    for (const e of entries) {
-      const p = join(d, e.name);
-      if (e.isDirectory()) walk(p, `${label}/${e.name}`);
-      else if (e.isFile()) {
-        const size = statSync(p).size;
-        if (size > caps.text_max_bytes && p.endsWith('.json'))
-          lines.push(`dossier cap: ${p} over text_max_bytes (${size} > ${caps.text_max_bytes})`);
-      }
+  const lines: string[] = [`dossier cap: ${err.path} over ${err.cap} (${err.limit} bytes)`];
+  const walk = (d: string, rel: string): void => {
+    for (const name of readNames(d)) {
+      const p = join(d, name);
+      const r = rel ? `${rel}/${name}` : name;
+      if (lstat(p).isDirectory()) walk(p, r);
+      else if (r === 'dossier.json' || r === 'index.html') check(r, sizeOf(p));
+      else if (r.startsWith('screenshots/')) check(r, sizeOf(p));
+      else if (r.startsWith('game/')) check(r, sizeOf(p));
     }
   };
-  void walk;
-  void label;
+  const check = (r: string, bytes: number): void => {
+    if (r === 'dossier.json' && bytes > caps.text_max_bytes) lines.push(`dossier cap: ${r} over text_max_bytes (${caps.text_max_bytes} bytes)`);
+    if (r === 'index.html' && bytes > INDEX_HTML_MAX_BYTES) lines.push(`dossier cap: ${r} over index_html_max_bytes (${INDEX_HTML_MAX_BYTES} bytes)`);
+    if (r.startsWith('screenshots/')) {
+      if (bytes > caps.screenshots.max_bytes) lines.push(`dossier cap: ${r} over screenshot_max_bytes (${caps.screenshots.max_bytes} bytes)`);
+    }
+    if (r.startsWith('game/') && bytes > GAME_PATH_MAX_BYTES) lines.push(`dossier cap: ${r} over game_path_max_bytes (${GAME_PATH_MAX_BYTES} bytes)`);
+  };
+  walk(dir, label);
   return lines.join('\n');
 }
+
+function readNames(d: string): string[] {
+  return readdirSync(d);
+}
+
+function lstat(p: string): { isDirectory(): boolean } {
+  return lstatSync(p);
+}
+
+function sizeOf(p: string): number {
+  return statSize(p);
+}
+
+function statSize(p: string): number {
+  const fd = openSync(p, 'r');
+  try {
+    const st = fstatSync(fd);
+    return st.size;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+import { closeSync, lstatSync, openSync, readdirSync, readSync, fstatSync } from 'node:fs';
+import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES } from './vendor/makefun-game.ts';
+void DOSSIER_MAX_BYTES; void DOSSIER_MAX_IMAGES; void readSync;

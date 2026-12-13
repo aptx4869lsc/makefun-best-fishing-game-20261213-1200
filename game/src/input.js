@@ -12,32 +12,33 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
-  const held = new Set();
+export function createInput(target) {
+  const down = new Set();
   const pressed = new Set();
-  const onKeyDown = (e) => {
+  const onKey = (e) => {
     if (e.repeat) return;
-    held.add(e.code);
-    pressed.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (CAST.has(e.code)) { if (!down.has(ACTION_CAST)) pressed.add(ACTION_CAST); down.add(ACTION_CAST); }
+    if (REEL.has(e.code)) { if (!down.has(ACTION_REEL)) pressed.add(ACTION_REEL); down.add(ACTION_REEL); }
+    if (SHOP.has(e.code)) { if (!down.has(ACTION_SHOP)) pressed.add(ACTION_SHOP); down.add(ACTION_SHOP); }
+    if (UPGRADE.has(e.code)) { if (!down.has(ACTION_UPGRADE)) pressed.add(ACTION_UPGRADE); down.add(ACTION_UPGRADE); }
+    if (START.has(e.code)) { if (!down.has(ACTION_START)) pressed.add(ACTION_START); down.add(ACTION_START); }
+    if (RESTART.has(e.code)) { if (!down.has(ACTION_RESTART)) pressed.add(ACTION_RESTART); down.add(ACTION_RESTART); }
   };
-  const onKeyUp = (e) => held.delete(e.code);
-  const onBlur = () => held.clear();
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
-  const mouse = { x: 0, y: 0, down: false };
-  const onMouseMove = (e) => { mouse.x = e.clientX; mouse.y = e.clientY; };
-  const onMouseDown = (e) => { mouse.down = true; pressed.add('Mouse' + e.button); };
-  const onMouseUp = () => { mouse.down = false; };
-  canvas.addEventListener('mousemove', onMouseMove);
-  canvas.addEventListener('mousedown', onMouseDown);
-  window.addEventListener('mouseup', onMouseUp);
+  const onKeyUp = (e) => {
+    if (CAST.has(e.code)) down.delete(ACTION_CAST);
+    if (REEL.has(e.code)) down.delete(ACTION_REEL);
+    if (SHOP.has(e.code)) down.delete(ACTION_SHOP);
+    if (UPGRADE.has(e.code)) down.delete(ACTION_UPGRADE);
+    if (START.has(e.code)) down.delete(ACTION_START);
+    if (RESTART.has(e.code)) down.delete(ACTION_RESTART);
+  };
+  target.addEventListener('keydown', onKey);
+  target.addEventListener('keyup', onKeyUp);
   return {
-    mouse,
-    isDown(code) { return held.has(code); },
-    isPressed(code) { return pressed.has(code); },
-    anyPressed(set) { for (const c of set) if (pressed.has(c)) return true; return false; },
+    down: () => down,
+    pressed: () => pressed,
     endFrame() { pressed.clear(); },
+    dispose() { target.removeEventListener('keydown', onKey); target.removeEventListener('keyup', onKeyUp); },
   };
 }
