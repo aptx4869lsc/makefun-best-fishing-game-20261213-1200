@@ -13,34 +13,57 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const world = createWorld(seed);
 const input = createInput();
-const renderer = createRenderer(canvas);
+const world = createWorld(seed);
+const render = createRenderer(canvas);
 
 if (shot) {
   stageShot(world, shot, seed);
-  renderer.draw(world.state);
 } else {
-  let last = 0;
-  function frame(t) {
-    const dt = Math.min(0.05, (t - last) / 1000 || 0);
-    last = t;
-    if (world.state === STATE_TITLE && actionOf(input, ACTION_START)) {
-      startDay(world);
-    } else if (world.state === STATE_PLAY) {
-      step(world, input, dt);
-    } else if (world.state === STATE_SHOP) {
-      if (actionOf(input, ACTION_UPGRADE)) {
-        const items = [world.rod === undefined ? null : null];
-      }
-      if (input.isPressed('Enter')) nextDay(world);
-    } else if (world.state === STATE_OVER && actionOf(input, ACTION_RESTART)) {
-      Object.assign(world, createWorld(seed));
-      startDay(world);
-    }
-    renderer.draw(world.state);
-    endFrame(input);
-    requestAnimationFrame(frame);
+  world.state = STATE_TITLE;
+}
+
+let last = performance.now();
+let acc = 0;
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.25);
+  last = now;
+  acc += dt;
+  while (acc >= STEP) {
+    update(STEP);
+    acc -= STEP;
   }
+  render.draw(world);
   requestAnimationFrame(frame);
 }
+
+function update(dt) {
+  if (world.state === STATE_TITLE) {
+    if (actionOf(input, 'Enter') & ACTION_START) startDay(world);
+    endFrame(input);
+    return;
+  }
+  if (world.state === STATE_OVER) {
+    if (actionOf(input, 'KeyN') & ACTION_RESTART) {
+      world.state = STATE_TITLE;
+      world.day = 1;
+      world.money = 20;
+    }
+    endFrame(input);
+    return;
+  }
+  if (world.state === STATE_SHOP) {
+    if (actionOf(input, 'KeyB') & ACTION_SHOP) world.state = STATE_PLAY;
+    if (actionOf(input, 'KeyU') & ACTION_UPGRADE) buy(world, 'rod2');
+    endFrame(input);
+    return;
+  }
+
+  const cast = !!(actionOf(input, 'Space') & ACTION_CAST);
+  const reel = !!(actionOf(input, 'KeyR') & ACTION_REEL);
+  step(world, dt, cast, reel);
+  endFrame(input);
+}
+
+requestAnimationFrame(frame);

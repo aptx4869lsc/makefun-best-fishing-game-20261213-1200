@@ -15,28 +15,29 @@ const RESTART = new Set(['KeyN']);
 export function createInput() {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e: KeyboardEvent) => {
-    if (e.repeat) return;
+  const onKeyDown = (e) => {
+    if (!e.repeat) pressed.add(e.code);
     down.add(e.code);
-    pressed.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code)) e.preventDefault();
+    if (CAST.has(e.code) || REEL.has(e.code) || e.code === 'Space') e.preventDefault();
   };
-  const onKeyUp = (e: KeyboardEvent) => down.delete(e.code);
-  addEventListener('keydown', onKey);
+  const onKeyUp = (e) => down.delete(e.code);
+  const onBlur = () => { down.clear(); };
+  addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
+  addEventListener('blur', onBlur);
   return {
-    isDown: (code: string) => down.has(code),
-    isPressed: (code: string) => pressed.has(code),
-    endFrame() { pressed.clear(); },
+    down: (code) => down.has(code),
+    pressed: (code) => pressed.has(code),
+    endFrame: () => pressed.clear(),
   };
 }
 
-export function actionOf(input: { isDown: (c: string) => boolean; isPressed: (c: string) => boolean }, code: number) {
-  if (code === ACTION_CAST) return input.isPressed('Space') || input.isPressed('KeyC');
-  if (code === ACTION_REEL) return input.isDown('KeyR') || input.isDown('ArrowUp') || input.isDown('KeyW');
-  if (code === ACTION_SHOP) return input.isPressed('KeyB');
-  if (code === ACTION_UPGRADE) return input.isPressed('KeyU');
-  if (code === ACTION_START) return input.isPressed('Enter');
-  if (code === ACTION_RESTART) return input.isPressed('KeyN');
-  return false;
+export function actionOf(input, code) {
+  if (CAST.has(code) && input.pressed(code)) return ACTION_CAST;
+  if (REEL.has(code) && input.down(code)) return ACTION_REEL;
+  if (SHOP.has(code) && input.pressed(code)) return ACTION_SHOP;
+  if (UPGRADE.has(code) && input.pressed(code)) return ACTION_UPGRADE;
+  if (START.has(code) && input.pressed(code)) return ACTION_START;
+  if (RESTART.has(code) && input.pressed(code)) return ACTION_RESTART;
+  return 0;
 }
