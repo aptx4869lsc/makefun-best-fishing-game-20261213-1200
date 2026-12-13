@@ -12,39 +12,31 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(target) {
+export function createInput() {
   const down = new Set();
   const pressed = new Set();
   const onKey = (e) => {
-    if (e.repeat) return;
-    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code) || START.has(e.code) || RESTART.has(e.code)) e.preventDefault();
-    if (!down.has(e.code)) pressed.add(e.code);
-    down.add(e.code);
+    const code = e.code;
+    if (code === 'Tab' || code === 'Space') e.preventDefault();
+    if (!down.has(code)) pressed.add(code);
+    down.add(code);
   };
-  const onKeyUp = (e) => down.delete(e.code);
-  target.addEventListener('keydown', onKey);
-  target.addEventListener('keyup', onKeyUp);
+  const onUp = (e) => { down.delete(e.code); };
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onUp);
   return {
-    down: (action) => {
-      if (action === ACTION_CAST) return CAST;
-      if (action === ACTION_REEL) return REEL;
-      if (action === ACTION_SHOP) return SHOP;
-      if (action === ACTION_UPGRADE) return UPGRADE;
-      if (action === ACTION_START) return START;
-      if (action === ACTION_RESTART) return RESTART;
-      return new Set();
+    down: () => down,
+    pressed: () => pressed,
+    endFrame: () => pressed.clear(),
+    actions() {
+      const a = 0;
+      if ([...pressed].some((c) => CAST.has(c))) return a | ACTION_CAST;
+      if ([...pressed].some((c) => START.has(c))) return a | ACTION_START;
+      if ([...pressed].some((c) => RESTART.has(c))) return a | ACTION_RESTART;
+      if ([...pressed].some((c) => SHOP.has(c))) return a | ACTION_SHOP;
+      if ([...pressed].some((c) => UPGRADE.has(c))) return a | ACTION_UPGRADE;
+      if ([...down].some((c) => REEL.has(c))) return a | ACTION_REEL;
+      return a;
     },
-    hit(action) {
-      const keys = this.down(action);
-      let any = false;
-      for (const k of keys) if (pressed.has(k)) any = true;
-      return any;
-    },
-    held(action) {
-      const keys = this.down(action);
-      for (const k of keys) if (down.has(k)) return true;
-      return false;
-    },
-    endFrame() { pressed.clear(); },
   };
 }

@@ -54,27 +54,34 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then every file over its own cap, then every directory over
- * its own cap, then every file over the game's own caps, then every path over its own cap. It reads the tree once, so
- * it costs one pass, and it never throws: it returns the lines it found, so the caller prints them and exits 1.
+ * first: a cap (`dossier cap:`) with the path it refused (`dossier path:`) or a count (`dossier count:`) it refused.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [];
-  const push = (kind: string, path: string, cap: string, over: number) =>
-    lines.push(`${kind}: ${path} is ${over} bytes over the ${cap} cap`);
-  const walk = (rel: string, abs: string): void => {
-    const st = lstatSync(abs);
-    if (st.isDirectory()) {
-      const entries = readdirSync(abs);
-      if (entries.length > caps.game_max_files) push('game_max_files', rel, 'game_max_files', entries.length - caps.game_max_files);
-      for (const name of entries) walk(rel === '' ? name : `${rel}/${name}`, join(abs, name));
-      return;
-    }
-    if (st.size > caps.game_max_bytes) push('game_max_bytes', rel, 'game_max_bytes', st.size - caps.game_max_bytes);
-    if (Buffer.byteLength(rel) > caps.game_path_max_bytes) push('game_path_max_bytes', rel, 'game_path_max_bytes', Buffer.byteLength(rel) - caps.game_path_max_bytes);
+  const lines: string[] = [`dossier: ${err.message}`];
+  const push = (what: string, path: string, cap: string) => {
+    lines.push(`  ${what}: ${path} over ${cap}`);
   };
-  walk('', join(dir, label));
-  if (err.code === 'dossier_cap') push('dossier cap', err.path, err.cap, err.over);
-  else lines.push(String(err));
+  const walk = (d: string, rel: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        walk(p, r);
+      } else if (e.isFile()) {
+        push(`file ${r}`, r, caps.game_path_max_bytes ? `${caps.game_path_max_bytes} bytes` : 'path cap');
+      }
+    }
+  };
+  if (err.message.includes('screenshots')) {
+    const shots = readdirSync(join(dir, 'screenshots'));
+    lines.push(`  screenshot count: ${shots.length} over ${caps.screenshots.max}`);
+    for (const s of shots) {
+      const p = join(dir, 'screenshots', s);
+      push(`screenshot ${s}`, s, `${caps.screenshots.max_bytes} bytes`);
+    }
+  } else if (err.message.includes('game')) {
+    walk(join(dir, label), '');
+    lines.push(`  game files over ${caps.game_max_files}`);
+  }
   return lines.join('\n');
 }

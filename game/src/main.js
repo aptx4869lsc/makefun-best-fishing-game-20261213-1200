@@ -13,38 +13,27 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput(window);
+const input = createInput();
 const world = createWorld(seed);
 const render = createRenderer(canvas);
 
 if (shot) {
   stageShot(world, shot, seed);
-  render.draw(world, input);
-  return;
-}
-
-let last = performance.now();
-let acc = 0;
-
-function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    step(world, input, STEP);
+  render(world);
+  document.getElementById('status').textContent = `shot:${shot}`;
+} else {
+  let last = 0;
+  function frame(t) {
+    const dt = Math.min((t - last) / 1000, 0.05);
+    last = t;
+    const actions = input.actions();
+    if (actions & ACTION_UPGRADE && world.state === STATE_SHOP) {
+      buy(world, 'rod2');
+    }
+    step(world, actions, dt);
+    render(world);
     input.endFrame();
-    acc -= STEP;
+    requestAnimationFrame(frame);
   }
-  render.draw(world, input);
   requestAnimationFrame(frame);
 }
-
-if (world.state === STATE_TITLE) {
-  if (input.hit(ACTION_START)) startDay(world);
-} else if (world.state === STATE_OVER) {
-  if (input.hit(ACTION_RESTART)) { world.state = STATE_TITLE; }
-} else if (world.state === STATE_SHOP) {
-  if (input.hit(ACTION_SHOP)) { world.state = STATE_PLAY; }
-}
-
-requestAnimationFrame(frame);
