@@ -13,30 +13,20 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput(canvas);
-const world = createWorld(seed);
+const input = createInput();
 const renderer = createRenderer(canvas);
+const world = createWorld(seed);
 
-if (shot) {
-  stageShot(world, shot, seed);
-  renderer.draw(world, input);
-} else {
-  let last = performance.now();
-  const frame = (now) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    step(world, input.actions, dt);
-    if (world.state === STATE_OVER && (input.actions & ACTION_RESTART)) {
-      resetWorld(world);
-    }
-    renderer.draw(world, input);
-    endFrame(input);
-    requestAnimationFrame(frame);
-  };
+if (shot) stageShot(world, shot, seed);
+else startDay(world);
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  step(world, input, dt);
+  renderer.draw(world);
+  endFrame(input);
   requestAnimationFrame(frame);
 }
-
-function resetWorld(w) {
-  const fresh = createWorld(seed);
-  Object.assign(w, fresh);
-}
+requestAnimationFrame(frame);

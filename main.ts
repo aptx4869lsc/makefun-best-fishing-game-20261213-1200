@@ -54,41 +54,38 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then every file over its own cap (`file cap:`), then every
- * path over game_path_max_bytes (`path cap:`), then every screenshot over its cap (`screenshot cap:`), then the
- * dossier.json itself over text_max_bytes or DOSSIER_MAX_BYTES (`dossier cap:`), then more than DOSSIER_MAX_IMAGES
- * images (`image cap:`). It reads the tree once, so it costs one pass, and it never throws.
+ * first: a cap (`dossier cap:`) with the path it refused, or a missing file (`missing:`).
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.message}`];
-  const walk = (d: string, rel: string): void => {
-    const entries = readdirSyncSafe(join(dir, d));
-    for (const name of entries) {
-      const abs = join(dir, d, name);
-      const relPath = rel ? `${rel}/${name}` : name;
-      const st = lstatSyncSafe(abs);
-      if (!st) continue;
-      if (st.isDirectory()) walk(d + '/' + name, relPath);
-      else {
-        const bytes = st.size;
-        if (label === 'game' && relPath.startsWith('screenshots/')) {
-          if (bytes > caps.screenshots.max_bytes) lines.push(`screenshot cap: ${relPath} ${bytes} > ${caps.screenshots.max_bytes}`);
-        } else if (bytes > INDEX_HTML_MAX_BYTES && relPath.endsWith('.html')) {
-          lines.push(`file cap: ${relPath} ${bytes} > ${INDEX_HTML_MAX_BYTES}`);
-        }
-        if (Buffer.byteLength(relPath, 'utf8') > GAME_PATH_MAX_BYTES) lines.push(`path cap: ${relPath} ${Buffer.byteLength(relPath, 'utf8')} > ${GAME_PATH_MAX_BYTES}`);
-      }
+  const lines: string[] = [];
+  const push = (text: string) => { lines.push(text); };
+  const walk = (rel: string, full: string) => {
+    const st = lstatSync(full);
+    if (st.isDirectory()) {
+      for (const name of readdirSync(full).sort()) walk(rel ? `${rel}/${name}` : name, join(full, name));
+      return;
+    }
+    if (rel === 'dossier.json') return;
+    const bytes = st.size;
+    if (bytes > caps.text_max_bytes) push(`dossier cap: text_max_bytes ${rel} is ${bytes} bytes over ${caps.text_max_bytes}`);
+    if (rel.startsWith('screenshots/')) {
+      if (bytes > caps.screenshots.max_bytes) push(`dossier cap: screenshot max_bytes ${rel} is ${bytes} bytes over ${caps.screenshots.max_bytes}`);
+      return;
+    }
+    if (rel.startsWith('game/')) {
+      if (bytes > GAME_PATH_MAX_BYTES) push(`dossier cap: game path max bytes ${rel} is ${bytes} bytes over ${GAME_PATH_MAX_BYTES}`);
     }
   };
-  walk('', '');
-  lines.push(`dossier cap: dossier.json ${Buffer.byteLength(String(err.message), 'utf8')} > ${caps.text_max_bytes}`);
+  walk(label, join(dir, label));
+  if (err.code === 'missing') push(`missing: ${err.path}`);
+  else if (err.code === 'too_many_screenshots') push(`dossier cap: screenshots max ${err.found} over ${caps.screenshots.max}`);
+  else if (err.code === 'screenshot_too_big') push(`dossier cap: screenshot max_bytes ${err.path} is ${err.bytes} bytes over ${caps.screenshots.max_bytes}`);
+  else if (err.code === 'game_too_many_files') push(`dossier cap: game max files ${err.found} over ${caps.game_max_files}`);
+  else if (err.code === 'game_too_big') push(`dossier cap: game max bytes ${err.bytes} over ${caps.game_max_bytes}`);
+  else if (err.code === 'game_path_too_long') push(`dossier cap: game path max bytes ${err.path} is ${err.bytes} bytes over ${GAME_PATH_MAX_BYTES}`);
+  else if (err.code === 'index_too_big') push(`dossier cap: index.html max bytes ${err.bytes} over ${INDEX_HTML_MAX_BYTES}`);
+  else if (err.code === 'dossier_too_big') push(`dossier cap: dossier.json is ${err.bytes} bytes over ${DOSSIER_MAX_BYTES}`);
+  else if (err.code === 'too_many_images') push(`dossier cap: dossier images ${err.found} over ${DOSSIER_MAX_IMAGES}`);
+  else push(`dossier cap: ${err.code} ${err.path ?? ''}`);
   return lines.join('\n');
-}
-
-function readdirSyncSafe(p: string): string[] {
-  try { return readdirSync(p); } catch { return []; }
-}
-
-function lstatSyncSafe(p: string) {
-  try { return lstatSync(p); } catch { return null; }
 }
