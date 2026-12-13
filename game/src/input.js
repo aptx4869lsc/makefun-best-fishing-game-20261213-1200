@@ -20,22 +20,28 @@ export function createInput() {
     down.add(e.code);
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   };
-  const onKeyUp = (e) => { down.delete(e.code); };
-  const endFrame = () => { pressed.clear(); };
+  const onKeyUp = (e) => down.delete(e.code);
   addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
-  return { down, pressed, endFrame };
+  return {
+    down,
+    pressed,
+    endFrame() { pressed.clear(); },
+  };
 }
 
 export function readActions(input) {
-  const has = (set) => [...set].some((c) => input.pressed.has(c));
-  const held = (set) => [...set].some((c) => input.down.has(c));
-  const actions = 0;
-  if (has(START)) actions |= ACTION_START;
-  if (has(RESTART)) actions |= ACTION_RESTART;
-  if (has(CAST)) actions |= ACTION_CAST;
-  if (held(REEL)) actions |= ACTION_REEL;
-  if (has(SHOP)) actions |= ACTION_SHOP;
-  if (has(UPGRADE)) actions |= ACTION_UPGRADE;
-  return actions;
+  const a = 0;
+  if (has(input.pressed, START)) return a | ACTION_START;
+  if (has(input.pressed, RESTART)) return a | ACTION_RESTART;
+  if (has(input.pressed, CAST)) return a | ACTION_CAST;
+  if (has(input.pressed, REEL)) return a | ACTION_REEL;
+  if (has(input.pressed, SHOP)) return a | ACTION_SHOP;
+  if (has(input.pressed, UPGRADE)) return a | ACTION_UPGRADE;
+  return a;
+}
+
+function has(set, list) {
+  for (const k of list) if (set.has(k)) return true;
+  return false;
 }

@@ -54,42 +54,46 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it is over, then the file's size in bytes, then the cap's own words.
+ * first: a cap (`dossier cap:`) with the path it refused (`dossier path:`) and the number it was over (`dossier over:`).
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const push = (cap: string, path: string, size: number) => {
-    lines.push(`dossier cap: ${cap} over ${path} (${size} bytes)`);
-  };
-  const walk = (rel: string, abs: string) => {
-    const st = existsSync(abs) ? statSafe(abs) : null;
-    if (rel === 'game/index.html' && st && st.size > INDEX_HTML_MAX_BYTES) push('index_html_max_bytes', rel, st.size);
-    if (rel.startsWith('game/') && Buffer.byteLength(rel, 'utf8') > GAME_PATH_MAX_BYTES) push('game_path_max_bytes', rel, Buffer.byteLength(rel, 'utf8'));
-    if (st && st.isDirectory()) {
-      for (const name of readdirSafe(abs)) walk(rel === '' ? name : `${rel}/${name}`, join(abs, name));
+  const walk = (d: string, rel: string) => {
+    for (const name of readdirSyncSafe(d)) {
+      const p = join(d, name);
+      const r = rel ? `${rel}/${name}` : name;
+      const st = lstatSafe(p);
+      if (!st) continue;
+      if (st.isDirectory()) {
+        walk(p, r);
+      } else if (st.isFile()) {
+        const bytes = st.size;
+        if (r === 'dossier.json' && bytes > caps.text_max_bytes) {
+          lines.push(`dossier cap: text_max_bytes dossier path: ${r} dossier over: ${bytes - caps.text_max_bytes}`);
+        }
+        if (label === 'game' && bytes > GAME_PATH_MAX_BYTES) {
+          lines.push(`dossier cap: game_path_max_bytes dossier path: ${r} dossier over: ${bytes - GAME_PATH_MAX_BYTES}`);
+        }
+      }
     }
   };
-  walk('', dir);
-  if (lines.length === 0) lines.push(String(err.message));
-  return lines.join('\n');
+  walk(dir, '');
+  if (err.message) lines.push(`dossier error: ${err.message}`);
+  return lines.join('\n') || '(no detail)';
 }
 
-function statSafe(p: string): { size: number; isDirectory(): boolean } | null {
+function readdirSyncSafe(d: string): string[] {
   try {
-    const s = lstatSafe(p);
-    return s;
+    return readdirSync(d);
   } catch {
-    return null;
+    return [];
   }
 }
 
-function lstatSafe(p: string): { size: number; isDirectory(): boolean } {
-  const { lstatSync } = require('node:fs') as typeof import('node:fs');
-  const s = lstatSync(p);
-  return { size: s.size, isDirectory: () => s.isDirectory() };
-}
-
-function readdirSafe(p: string): string[] {
-  const { readdirSync } = require('node:fs') as typeof import('node:fs');
-  return readdirSync(p);
+function lstatSafe(p: string) {
+  try {
+    return lstatSync(p);
+  } catch {
+    return null;
+  }
 }
