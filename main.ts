@@ -29,7 +29,6 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
-
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
@@ -39,21 +38,42 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
   process.exitCode = 1;
 }
 
+// ---- dossier refusals: same block in every make.fun game kit's main.ts ----
+
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const walk = (d: string, label: string) => {
-    try {
-      buildDossier(d, caps);
-    } catch (e) {
-      if (e instanceof DossierError) {
-        lines.push(`dossier cap: ${e.path} over ${e.cap} (${label})`);
-        return;
-      }
-      throw e;
+  const walk = (d: string, kind: string) => {
+    for (const e of readDirEntries(d)) {
+      const p = join(d, e.name);
+      const st = lstatSync(p);
+      if (st.isDirectory()) walk(p, kind);
+      else if (st.isSymbolicLink()) continue;
+      else checkFile(p, kind);
     }
   };
-  walk(join(dir, 'game'), 'game');
-  walk(join(dir, 'screenshots'), 'screenshots');
-  if (lines.length === 0) lines.push(String(err));
+  const checkFile = (p: string, kind: string) => {
+    const bytes = statBytes(p);
+    const over = (cap: number, what: string) => `dossier cap: ${p} over ${what} (${bytes} > ${cap})`;
+    if (kind === 'game') {
+      if (Buffer.byteLength(p) > GAME_PATH_MAX_BYTES) lines.push(over(GAME_PATH_MAX_BYTES, 'game_path_max_bytes'));
+      if (bytes > caps.game_max_bytes) lines.push(over(caps.game_max_bytes, 'game_max_bytes'));
+    } else if (kind === 'screenshots') {
+      if (bytes > caps.screenshots.max_bytes) lines.push(over(caps.screenshots.max_bytes, 'screenshot_max_bytes'));
+    }
+  };
+  walk(join(dir, label), label);
+  if (err.message) lines.push(err.message);
   return lines.join('\n');
+}
+
+function readDirEntries(d: string) {
+  return readdirSync(d, { withFileTypes: true }).map((e) => ({ name: e.name }));
+}
+
+function statBytes(p: string): number {
+  return statSize(p);
+}
+
+function statSize(p: string): number {
+  return lstatSync(p).size;
 }

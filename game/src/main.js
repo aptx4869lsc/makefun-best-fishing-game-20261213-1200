@@ -11,32 +11,21 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
+const seed = Number(params.get('seed') || 1);
 
-const input = createInput();
-const world = createWorld(seed);
+const input = createInput(canvas);
 const renderer = createRenderer(canvas);
+const world = createWorld(seed);
 
-if (shot) {
-  stageShot(world, shot, seed);
-} else {
-  world.state = 'title';
-}
+if (shot) stageShot(world, shot, seed);
 
-let last = performance.now();
-let acc = 0;
-
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  acc += dt;
-  while (acc >= STEP) {
-    step(world, input, STEP);
-    endFrame(input);
-    acc -= STEP;
-  }
+let last = 0;
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000 || STEP);
+  last = t;
+  if (!shot) step(world, input, dt);
   renderer.draw(world);
+  endFrame(input);
   requestAnimationFrame(frame);
 }
-
 requestAnimationFrame(frame);

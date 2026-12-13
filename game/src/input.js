@@ -10,39 +10,35 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyN']);
+const RESTART = new Set(['KeyP']);
 
-export function createInput() {
-  const held = new Set();
-  const pressed = new Set();
-  const onKeyDown = (e) => {
-    if (e.repeat) return;
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
-    held.add(e.code);
-    pressed.add(e.code);
-  };
-  const onKeyUp = (e) => held.delete(e.code);
-  const onBlur = () => held.clear();
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
-  addEventListener('blur', onBlur);
+export function createInput(canvas) {
+  const held = Object.create(null);
+  const pressed = Object.create(null);
+  const codes = { cast: CAST, reel: REEL, shop: SHOP, upgrade: UPGRADE, start: START, restart: RESTART };
+
+  function onKey(e) {
+    const down = e.type === 'keydown';
+    if (down && e.repeat) return;
+    held[e.code] = down;
+    if (down) pressed[e.code] = true;
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  }
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKey);
+
   return {
-    held: () => held,
-    pressed: () => pressed,
-    endFrame() { pressed.clear(); },
+    held: held,
+    down(action) {
+      for (const code of codes[action] || []) if (held[code]) return true;
+      return false;
+    },
+    tap(action) {
+      for (const code of codes[action] || []) if (pressed[code]) return true;
+      return false;
+    },
+    endFrame() {
+      for (const k in pressed) delete pressed[k];
+    },
   };
-}
-
-export function testAction(input, code) {
-  return input.pressed().has(code) || input.held().has(code);
-}
-
-export function actionFor(code) {
-  if (CAST.has(code)) return ACTION_CAST;
-  if (REEL.has(code)) return ACTION_REEL;
-  if (SHOP.has(code)) return ACTION_SHOP;
-  if (UPGRADE.has(code)) return ACTION_UPGRADE;
-  if (START.has(code)) return ACTION_START;
-  if (RESTART.has(code)) return ACTION_RESTART;
-  return 0;
 }
