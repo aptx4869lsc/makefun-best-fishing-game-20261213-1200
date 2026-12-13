@@ -12,36 +12,26 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput() {
-  const pressed = new Set();
-  const justPressed = new Set();
-  const onKeyDown = (e) => {
-    if (e.repeat) return;
-    const code = e.code;
-    if (CAST.has(code) || REEL.has(code) || SHOP.has(code) || UPGRADE.has(code) || START.has(code) || RESTART.has(code)) {
-      e.preventDefault();
-    }
-    if (!pressed.has(code)) justPressed.add(code);
-    pressed.add(code);
+export function createInput(target) {
+  const state = { cast: false, reel: false, shop: false, upgrade: false, start: false, restart: false };
+  const down = (e) => {
+    if (CAST.has(e.code)) state.cast = true;
+    if (REEL.has(e.code)) state.reel = true;
+    if (SHOP.has(e.code)) state.shop = true;
+    if (UPGRADE.has(e.code)) state.upgrade = true;
+    if (START.has(e.code)) state.start = true;
+    if (RESTART.has(e.code)) state.restart = true;
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   };
-  const onKeyUp = (e) => pressed.delete(e.code);
-  const onBlur = () => pressed.clear();
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
-  addEventListener('blur', onBlur);
-  return {
-    down(code) { return pressed.has(code); },
-    hit(code) { return justPressed.has(code); },
-    endFrame() { justPressed.clear(); },
+  const up = (e) => {
+    if (CAST.has(e.code)) state.cast = false;
+    if (REEL.has(e.code)) state.reel = false;
+    if (SHOP.has(e.code)) state.shop = false;
+    if (UPGRADE.has(e.code)) state.upgrade = false;
+    if (START.has(e.code)) state.start = false;
+    if (RESTART.has(e.code)) state.restart = false;
   };
-}
-
-export function actionFor(code) {
-  if (CAST.has(code)) return ACTION_CAST;
-  if (REEL.has(code)) return ACTION_REEL;
-  if (SHOP.has(code)) return ACTION_SHOP;
-  if (UPGRADE.has(code)) return ACTION_UPGRADE;
-  if (START.has(code)) return ACTION_START;
-  if (RESTART.has(code)) return ACTION_RESTART;
-  return 0;
+  target.addEventListener('keydown', down);
+  target.addEventListener('keyup', up);
+  return state;
 }

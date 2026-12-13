@@ -10,41 +10,24 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
-const shot = params.get('shot');
-const seed = Number(params.get('seed') || 1);
+const seed = Number(params.get('seed') ?? 1);
+const shot = params.get('shot') ?? '';
 
+const input = createInput(window);
 const world = createWorld(seed);
-const input = createInput();
 const render = createRenderer(canvas);
 
-if (shot) {
-  stageShot(world, shot);
-} else {
-  world.state = STATE_TITLE;
-}
+if (shot) stageShot(world, shot);
 
+const SHOP_ITEMS = [];
 let last = performance.now();
+
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!shot) {
-    step(world, input, dt);
-    if (input.hit('Enter') && world.state === STATE_TITLE) startDay(world);
-    if (input.hit('KeyB') && world.state === STATE_PLAY) world.state = STATE_SHOP;
-    if (input.hit('KeyU') && world.state === STATE_SHOP) {
-      if (!buy(world, 'rod2')) buy(world, 'bait2');
-      world.state = STATE_PLAY;
-    }
-    if (world.time >= 90 && world.state === STATE_PLAY) world.state = STATE_OVER;
-    if (input.hit('KeyN') && world.state === STATE_OVER) {
-      world.day += 1;
-      startDay(world);
-    }
-    input.endFrame();
-  }
+  step(world, input, dt);
   render(world);
-  const status = document.getElementById('status');
-  status.textContent = 'Day ' + world.day + ' money ' + world.money + ' caught ' + world.caught.length + ' worth ' + dayWorth(world);
+  document.getElementById('status').textContent = `${world.state} day=${world.day} money=${world.money} caught=${world.caught.length}`;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
