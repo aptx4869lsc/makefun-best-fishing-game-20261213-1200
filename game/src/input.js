@@ -10,25 +10,26 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyN']);
+const RESTART = new Set(['KeyP']);
 
-export function createInput() {
-  const held = new Set();
-  const pressed = new Set();
-  const down = (e) => {
-    if (e.repeat) return;
-    held.add(e.code);
-    pressed.add(e.code);
-    if (CAST.has(e.code) || REEL.has(e.code) || SHOP.has(e.code) || UPGRADE.has(e.code)) e.preventDefault();
+export function createInput(target) {
+  const state = { actions: 0, down: new Set() };
+  const onKeyDown = (e) => {
+    if (CAST.has(e.code)) state.actions |= ACTION_CAST;
+    if (REEL.has(e.code)) state.actions |= ACTION_REEL;
+    if (SHOP.has(e.code)) state.actions |= ACTION_SHOP;
+    if (UPGRADE.has(e.code)) state.actions |= ACTION_UPGRADE;
+    if (START.has(e.code)) state.actions |= ACTION_START;
+    if (RESTART.has(e.code)) state.actions |= ACTION_RESTART;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
+    state.down.add(e.code);
   };
-  const up = (e) => held.delete(e.code);
-  const blur = () => held.clear();
-  addEventListener('keydown', down);
-  addEventListener('keyup', up);
-  addEventListener('blur', blur);
+  const onKeyUp = (e) => { state.down.delete(e.code); };
+  target.addEventListener('keydown', onKeyDown);
+  target.addEventListener('keyup', onKeyUp);
   return {
-    held: () => held,
-    pressed: () => pressed,
-    endFrame: () => pressed.clear(),
+    state,
+    endFrame() { state.actions = 0; },
+    dispose() { target.removeEventListener('keydown', onKeyDown); target.removeEventListener('keyup', onKeyUp); },
   };
 }
