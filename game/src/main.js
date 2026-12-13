@@ -13,30 +13,30 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const world = createWorld(seed);
 const input = createInput();
-const render = createRenderer(canvas);
+const world = createWorld(seed);
+const renderer = createRenderer(canvas);
 
-if (shot) stageShot(world, shot, seed);
+if (shot) {
+  stageShot(world, shot, seed);
+} else {
+  world.state = 'title';
+}
 
 let last = performance.now();
+let acc = 0;
+
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!shot) {
-    const pressed = input.pressed();
-    if (world.state === 'title' && pressed.has('Enter')) startDay(world);
-    else if (world.state === 'shop' && pressed.has('Enter')) nextDay(world);
-    else if (world.state === 'over' && pressed.has('Enter')) {
-      world.state = 'title';
-      world.day = 1;
-      world.money = 20;
-      world.caught = [];
-    }
-    step(world, input, dt);
+  acc += dt;
+  while (acc >= STEP) {
+    step(world, input, STEP);
+    endFrame(input);
+    acc -= STEP;
   }
-  render(world);
-  endFrame(input);
+  renderer.draw(world);
   requestAnimationFrame(frame);
 }
+
 requestAnimationFrame(frame);
