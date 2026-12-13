@@ -15,20 +15,18 @@ const RESTART = new Set(['KeyN']);
 export function createInput() {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e, isDown) => {
-    const code = e.code ?? e.key;
-    if (isDown) {
-      if (!down.has(code)) pressed.add(code);
-      down.add(code);
-    } else {
-      down.delete(code);
-    }
+  const onKey = (e) => {
+    const code = e.code;
+    if (code === 'Space' || code === 'ArrowUp' || code === 'ArrowDown') e.preventDefault();
+    if (!down.has(code)) pressed.add(code);
+    down.add(code);
   };
-  addEventListener('keydown', (e) => onKey(e.code, true));
-  addEventListener('keyup', (e) => onKey(e.code, false));
+  const onKeyUp = (e) => { down.delete(e.code); };
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onKeyUp);
   return {
     isDown: (codes) => codes.some((c) => down.has(c)),
-    isPressed: (codes) => codes.some((c) => pressed.has(c)),
-    endFrame() { pressed.clear(); },
+    wasPressed: (codes) => codes.some((c) => pressed.has(c)),
+    endFrame: () => pressed.clear(),
   };
 }

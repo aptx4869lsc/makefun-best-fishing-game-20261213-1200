@@ -10,20 +10,19 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.cast = true;
-    world.hook.cast = true;
-    world.hook.depth = 80;
-    world.hook.y = FIELD.waterY + 40 + world.hook.depth;
+    world.hookY = 300;
+    world.hooked = world.fish[0];
+    world.hooked.state = 2;
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
+    world.caught = [world.fish[0], world.fish[1]];
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.caught = [{ kind: { name: 'Bass' }, value: 9 }];
-    world.caughtValue = 9;
-    world.message = 'Day 1: caught 1 fish, worth $9. Dock fee $10.';
+    world.money = 120;
     return;
   }
 }

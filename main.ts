@@ -39,6 +39,39 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 }
 
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.message}`];
+  const lines: string[] = [];
+  const seen = new Set<string>();
+  const push = (text: string) => { if (!seen.has(text)) { seen.add(text); lines.push(text); } };
+  push('dossier cap: ' + err.message);
+  for (const name of readAllFiles(join(dir, label))) {
+    const rel = name.slice(dir.length + 1);
+    const st = lstatSafe(join(dir, rel));
+    if (!st) continue;
+    if (st.size > caps.text_max_bytes) push('file too large: ' + rel + ' (' + st.size + ' > ' + caps.text_max_bytes + ')');
+    if (Buffer.byteLength(rel, 'utf8') > caps.game_path_max_bytes) push('path too long: ' + rel);
+  }
   return lines.join('\n');
+}
+
+function readAllFiles(root: string): string[] {
+  const out: string[] = [];
+  const walk = (d: string) => {
+    for (const e of readdirSafe(d)) {
+      const p = join(d, e);
+      const st = lstatSafe(p);
+      if (!st) continue;
+      if (st.isDirectory()) walk(p);
+      else out.push(p);
+    }
+  };
+  walk(root);
+  return out;
+}
+
+function readdirSafe(d: string): string[] {
+  try { return readdirSync(d); } catch { return []; }
+}
+
+function lstatSafe(p: string) {
+  try { return lstatSync(p); } catch { return null; }
 }
