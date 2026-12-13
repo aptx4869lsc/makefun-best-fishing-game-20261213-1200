@@ -12,30 +12,22 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
-  const input = {
-    actions: 0,
-    mouseX: 0,
-    mouseY: 0,
-    mouseDown: false,
-    endFrame() { this.actions = 0; },
+export function createInput() {
+  const down = new Set();
+  const pressed = new Set();
+  const codes = { cast: CAST, reel: REEL, shop: SHOP, upgrade: UPGRADE, start: START, restart: RESTART };
+  function onKey(e, add) {
+    const set = codes[e.code];
+    if (!set) return;
+    e.preventDefault();
+    if (add) { if (!down.has(e.code)) pressed.add(e.code); down.add(e.code); }
+    else { down.delete(e.code); }
+  }
+  addEventListener('keydown', (e) => onKey(e, true));
+  addEventListener('keyup', (e) => onKey(e, false));
+  return {
+    down(action) { const set = codes[action]; for (const c of down) if (set.has(c)) return true; return false; },
+    pressed(action) { const set = codes[action]; for (const c of pressed) if (set.has(c)) return true; return false; },
+    endFrame() { pressed.clear(); },
   };
-  const map = (e) => {
-    const set = CAST.has(e.code) ? ACTION_CAST
-      : REEL.has(e.code) ? ACTION_REEL
-      : SHOP.has(e.code) ? ACTION_SHOP
-      : UPGRADE.has(e.code) ? ACTION_UPGRADE
-      : START.has(e.code) ? ACTION_START
-      : RESTART.has(e.code) ? ACTION_RESTART : 0;
-    if (set) { input.actions |= set; e.preventDefault(); }
-  };
-  window.addEventListener('keydown', map);
-  canvas.addEventListener('mousedown', (e) => { input.mouseDown = true; input.actions |= ACTION_CAST; });
-  window.addEventListener('mouseup', () => { input.mouseDown = false; });
-  canvas.addEventListener('mousemove', (e) => {
-    const r = canvas.getBoundingClientRect();
-    input.mouseX = (e.clientX - r.left) * (canvas.width / r.width);
-    input.mouseY = (e.clientY - r.top) * (canvas.height / r.height);
-  });
-  return input;
 }

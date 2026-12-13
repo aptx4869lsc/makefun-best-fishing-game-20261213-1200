@@ -1,6 +1,6 @@
-import { createInput, ACTION_CAST, ACTION_REEL, ACTION_SHOP, ACTION_UPGRADE, ACTION_START, ACTION_RESTART, endFrame } from './input.js';
+import { createInput, endFrame } from './input.js';
 import { createRenderer } from './render.js';
-import { createWorld, STATE_PLAY, STATE_SHOP, STATE_OVER, STATE_TITLE, step, startDay, buy, dayWorth, nextDay } from './world.js';
+import { createWorld, step } from './world.js';
 import { stageShot } from './shots.js';
 import { FIELD, STEP } from './config.js';
 
@@ -11,37 +11,19 @@ const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const seed = Number(params.get('seed') ?? 1);
+const seed = Number(params.get('seed') || 1);
 
+const input = createInput();
 const world = createWorld(seed);
-const input = createInput(canvas);
 const render = createRenderer(canvas);
 
-if (shot) {
-  stageShot(world, shot, seed);
-} else {
-  world.state = STATE_TITLE;
-}
+if (shot) stageShot(world, shot, seed);
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.05);
+  const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!shot) {
-    step(world, input, dt);
-    if (input.actions & ACTION_START && world.state === STATE_TITLE) startDay(world);
-    if (input.actions & ACTION_SHOP && world.state === STATE_PLAY) world.state = STATE_SHOP;
-    if (input.actions & ACTION_SHOP && world.state === STATE_SHOP) world.state = STATE_PLAY;
-    if (input.actions & ACTION_UPGRADE && world.state === STATE_SHOP) {
-      buy(world, 'rod2');
-    }
-    if (input.actions & ACTION_RESTART && world.state === STATE_OVER) {
-      world.state = STATE_TITLE;
-      world.money = 0;
-      world.caughtValue = 0;
-      world.day = 1;
-    }
-  }
+  if (!shot) step(world, input, dt);
   render(world);
   endFrame(input);
   requestAnimationFrame(frame);
