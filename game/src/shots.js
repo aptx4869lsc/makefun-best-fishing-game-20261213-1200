@@ -10,25 +10,31 @@ export function stageShot(world, kind, seed) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.cast = true;
-    world.hook.x = 700;
-    world.hook.y = 300;
-    world.fish.push({ name: 'Bluegill', value: 3, color: '#7fb3d5', size: 16, x: 700, y: 300, state: 2, vx: 0, vy: 0, biteTimer: 0 });
+    world.hookX = 640;
+    world.hookY = 300;
+    world.fish = [
+      { x: 500, y: 250, size: 20, color: '#7fb3d5', state: 0, value: 3, name: 'Bluegill' },
+      { x: 780, y: 320, size: 28, color: '#d5a76b', state: 0, value: 8, name: 'Bass' },
+      { x: 640, y: 380, size: 34, color: '#c9a227', state: 1, value: 15, name: 'Crappie' },
+    ];
+    world.biting = true;
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
     world.shopItems = [
-      { name: 'Tackle Rod', price: 40 },
-      { name: 'Crickets (5)', price: 15 },
-      { name: 'Minnows (5)', price: 45 },
+      { name: 'Cheap Rod', price: 0, owned: true },
+      { name: 'Tackle Rod', price: 40, owned: false },
+      { name: 'Fiberglass Rod', price: 120, owned: false },
+      { name: 'Worms', price: 5, owned: true },
+      { name: 'Minnows', price: 15, owned: false },
     ];
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.day = 8;
-    world.caught = 23;
-    world.money = 120;
+    world.caught = 7;
+    world.totalEarned = 84;
     return;
   }
 }

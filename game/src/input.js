@@ -12,39 +12,40 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput() {
-  const down = new Set();
-  const pressed = new Set();
-  const onKey = (e) => {
+export function createInput(canvas) {
+  const held = Object.create(null);
+  const pressed = Object.create(null);
+  const code = (e) => e.code;
+
+  function onKeyDown(e) {
     if (e.repeat) return;
-    const code = e.code;
-    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
-    if (down.has(code)) return;
-    down.add(code);
-    pressed.add(code);
-  };
-  const onKeyUp = (e) => { down.delete(e.code); };
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onKeyUp);
-  const mouse = { x: 0, y: 0, down: false, clicked: false };
-  addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
-  addEventListener('mousedown', () => { mouse.down = true; mouse.clicked = true; });
-  addEventListener('mouseup', () => { mouse.down = false; });
+    held[code(e)] = true;
+    pressed[code(e)] = true;
+  }
+  function onKeyUp(e) {
+    held[code(e)] = false;
+  }
+  function onMouse(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * 1280,
+      y: ((e.clientY - rect.top) / rect.height) * 720,
+    };
+  }
+
+  canvas.addEventListener('keydown', onKeyDown);
+  canvas.addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('mousedown', (e) => { pressed.mouse = true; held.mouse = true; onMouse(e); });
+  canvas.addEventListener('mouseup', () => { held.mouse = false; });
+  canvas.addEventListener('mousemove', (e) => { const p = onMouse(e); pressed.mouseX = p.x; pressed.mouseY = p.y; });
+
   return {
-    down, pressed, mouse,
-    isDown(action) {
-      if (action === ACTION_CAST) return CAST.has([...down][0] ?? '');
-      return false;
-    },
-    justPressed(action) {
-      if (action === ACTION_CAST) return [...pressed].some((c) => CAST.has(c));
-      if (action === ACTION_REEL) return [...pressed].some((c) => REEL.has(c));
-      if (action === ACTION_SHOP) return [...pressed].some((c) => SHOP.has(c));
-      if (action === ACTION_UPGRADE) return [...pressed].some((c) => UPGRADE.has(c));
-      if (action === ACTION_START) return [...pressed].some((c) => START.has(c));
-      if (action === ACTION_RESTART) return [...pressed].some((c) => RESTART.has(c));
-      return false;
-    },
-    endFrame() { pressed.clear(); mouse.clicked = false; },
+    down(code) { return !!held[code]; },
+    justPressed(code) { return !!pressed[code]; },
+    mouseDown() { return !!held.mouse; },
+    mouseJustPressed() { return !!pressed.mouse; },
+    mouseX() { return pressed.mouseX ?? 640; },
+    mouseY() { return pressed.mouseY ?? 360; },
+    endFrame() { for (const k of Object.keys(pressed)) delete pressed[k]; },
   };
 }
