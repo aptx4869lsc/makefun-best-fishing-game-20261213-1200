@@ -12,33 +12,50 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput() {
+export function createInput(target) {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e, isDown) => {
-    const blocked = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-    if (blocked.includes(e.code)) e.preventDefault();
-    if (isDown && !down.has(e.code)) pressed.add(e.code);
-    if (isDown) down.add(e.code); else down.delete(e.code);
+  const onKey = (e) => {
+    if (e.repeat) return;
+    const code = e.code;
+    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
+    if (e.type === 'keydown') {
+      down.add(code);
+      pressed.add(code);
+    } else {
+      down.delete(code);
+    }
   };
-  addEventListener('keydown', (e) => onKey(e, true));
-  addEventListener('keyup', (e) => onKey(e, false));
+  target.addEventListener('keydown', onKey);
+  target.addEventListener('keyup', onKey);
+  const mouse = { x: 0, y: 0, down: false, clicked: false };
+  target.addEventListener('mousemove', (e) => {
+    const r = target.getBoundingClientRect();
+    mouse.x = (e.clientX - r.left) * (FIELD.width / r.width);
+    mouse.y = (e.clientY - r.top) * (FIELD.height / r.height);
+  });
+  target.addEventListener('mousedown', () => { mouse.down = true; mouse.clicked = true; });
+  target.addEventListener('mouseup', () => { mouse.down = false; });
   return {
     actions() {
       let a = 0;
-      if (pressed.size && [...pressed].some((c) => CAST.has(c))) a |= ACTION_CAST;
-      if (down.size && [...down].some((c) => REEL.has(c))) a |= ACTION_REEL;
-      if (pressed.size && [...pressed].some((c) => SHOP.has(c))) a |= ACTION_SHOP;
-      if (pressed.size && [...pressed].some((c) => UPGRADE.has(c))) a |= ACTION_UPGRADE;
-      if (pressed.size && [...pressed].some((c) => START.has(c))) a |= ACTION_START;
-      if (pressed.size && [...pressed].some((c) => RESTART.has(c))) a |= ACTION_RESTART;
-      pressed.clear();
+      if ([...CAST].some((k) => down.has(k))) a |= ACTION_CAST;
+      if ([...REEL].some((k) => down.has(k))) a |= ACTION_REEL;
+      if ([...SHOP].some((k) => down.has(k))) a |= ACTION_SHOP;
+      if ([...UPGRADE].some((k) => down.has(k))) a |= ACTION_UPGRADE;
+      if ([...START].some((k) => pressed.has(k))) a |= ACTION_START;
+      if ([...RESTART].some((k) => pressed.has(k))) a |= ACTION_RESTART;
       return a;
     },
-    actionsDown() {
-      let a = 0;
-      if ([...down].some((c) => REEL.has(c))) a |= ACTION_REEL;
-      return a;
+    clicks() {
+      return mouse.clicked;
+    },
+    mouse,
+    endFrame() {
+      pressed.clear();
+      mouse.clicked = false;
     },
   };
 }
+
+import { FIELD } from './config.js';

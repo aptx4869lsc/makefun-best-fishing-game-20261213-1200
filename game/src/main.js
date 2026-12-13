@@ -10,44 +10,53 @@ canvas.height = FIELD.height;
 const ctx = canvas.getContext('2d');
 
 const params = new URLSearchParams(location.search);
+const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
-const shot = params.get('shot') ?? '';
 
+const input = createInput(canvas);
 const world = createWorld(seed);
-const input = createInput();
-const render = createRenderer(canvas);
+const renderer = createRenderer(canvas);
 
-if (shot === 'start') stageShot(world, 'start');
-if (shot === 'play') stageShot(world, 'play');
-if (shot === 'end') stageShot(world, 'end');
+if (shot) stageShot(world, shot);
 
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  const a = input.actions();
-  if (a & ACTION_START) {
-    if (world.state === STATE_TITLE || world.state === STATE_OVER) startDay(world);
+let last = 0;
+let acc = 0;
+
+function frame(t) {
+  if (!last) last = t;
+  const dt = Math.min((t - last) / 1000, 0.1);
+  last = t;
+  acc += dt;
+  while (acc >= STEP) {
+    update();
+    acc -= STEP;
   }
-  if (a & ACTION_RESTART) {
-    if (world.state === STATE_OVER) { world.day += 1; startDay(world); }
-  }
-  if (a & ACTION_CAST && world.state === STATE_PLAY) cast(world);
-  if (a & ACTION_REEL && world.state === STATE_PLAY) {
-    reel(world, dt);
-    if (world.biteFish) hookFish(world);
-  }
-  if (a & ACTION_SHOP) {
-    if (world.state === STATE_PLAY) world.state = STATE_SHOP;
-    else if (world.state === STATE_SHOP) world.state = STATE_PLAY;
-    else if (world.state === STATE_OVER) restock(world);
-  }
-  if (a & ACTION_UPGRADE && world.state === STATE_SHOP) {
-    const items = Object.values((await import('./config.js')).SHOP);
-    buy(world, items[world.day % items.length]);
-  }
-  step(world, dt);
-  render.draw(world);
+  renderer.draw(world, input);
+  input.endFrame();
   requestAnimationFrame(frame);
 }
+
+function update() {
+  const a = input.actions();
+  if (world.state === STATE_TITLE) {
+    if (a & ACTION_START) startDay(world);
+    return;
+  }
+  if (world.state === STATE_OVER) {
+    if (a & ACTION_RESTART) startDay(world);
+    return;
+  }
+  if (a & ACTION_SHOP) {
+    world.state = world.state === STATE_SHOP ? STATE_PLAY : STATE_SHOP;
+    return;
+  }
+  if (world.state === STATE_SHOP) {
+    if (a & ACTION_UPGRADE) buy(world);
+    return;
+  }
+  if (a & ACTION_CAST) cast(world);
+  if (a & ACTION_REEL) reel(world, STEP);
+  step(world, STEP);
+}
+
 requestAnimationFrame(frame);
