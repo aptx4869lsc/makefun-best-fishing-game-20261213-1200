@@ -38,42 +38,23 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
   process.exitCode = 1;
 }
 
-// ---- dossier refusals: same block in every make.fun game kit's main.ts ----
-
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
   const lines: string[] = [];
-  const walk = (d: string, kind: string) => {
-    for (const e of readDirEntries(d)) {
-      const p = join(d, e.name);
+  const walk = (p: string) => {
+    const rel = p.slice(dir.length + 1);
+    try {
       const st = lstatSync(p);
-      if (st.isDirectory()) walk(p, kind);
-      else if (st.isSymbolicLink()) continue;
-      else checkFile(p, kind);
-    }
+      if (st.isDirectory()) {
+        for (const name of readdirSync(p)) walk(join(p, name));
+        return;
+      }
+      const bytes = st.size;
+      if (bytes > caps.text_max_bytes) lines.push(`dossier cap: ${rel} over text_max_bytes ${caps.text_max_bytes}`);
+      if (p.endsWith('index.html') && bytes > INDEX_HTML_MAX_BYTES) lines.push(`dossier cap: ${rel} over index_html_max_bytes ${INDEX_HTML_MAX_BYTES}`);
+      if (bytes > GAME_PATH_MAX_BYTES) lines.push(`dossier cap: ${rel} over game_path_max_bytes ${GAME_PATH_MAX_BYTES}`);
+    } catch { /* gone */ }
   };
-  const checkFile = (p: string, kind: string) => {
-    const bytes = statBytes(p);
-    const over = (cap: number, what: string) => `dossier cap: ${p} over ${what} (${bytes} > ${cap})`;
-    if (kind === 'game') {
-      if (Buffer.byteLength(p) > GAME_PATH_MAX_BYTES) lines.push(over(GAME_PATH_MAX_BYTES, 'game_path_max_bytes'));
-      if (bytes > caps.game_max_bytes) lines.push(over(caps.game_max_bytes, 'game_max_bytes'));
-    } else if (kind === 'screenshots') {
-      if (bytes > caps.screenshots.max_bytes) lines.push(over(caps.screenshots.max_bytes, 'screenshot_max_bytes'));
-    }
-  };
-  walk(join(dir, label), label);
-  if (err.message) lines.push(err.message);
+  walk(join(dir, label));
+  lines.push(`dossier cap: ${err.message}`);
   return lines.join('\n');
-}
-
-function readDirEntries(d: string) {
-  return readdirSync(d, { withFileTypes: true }).map((e) => ({ name: e.name }));
-}
-
-function statBytes(p: string): number {
-  return statSize(p);
-}
-
-function statSize(p: string): number {
-  return lstatSync(p).size;
 }

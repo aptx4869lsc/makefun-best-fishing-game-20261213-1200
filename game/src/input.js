@@ -10,35 +10,38 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyP']);
+const RESTART = new Set(['KeyN']);
 
-export function createInput(canvas) {
-  const held = Object.create(null);
-  const pressed = Object.create(null);
-  const codes = { cast: CAST, reel: REEL, shop: SHOP, upgrade: UPGRADE, start: START, restart: RESTART };
-
-  function onKey(e) {
-    const down = e.type === 'keydown';
-    if (down && e.repeat) return;
-    held[e.code] = down;
-    if (down) pressed[e.code] = true;
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-  }
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('keyup', onKey);
-
+export function createInput(target) {
+  const down = new Set();
+  const pressed = new Set();
+  const onKey = (e) => {
+    const code = e.code;
+    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
+    if (e.type === 'keydown') {
+      if (!down.has(code)) pressed.add(code);
+      down.add(code);
+    } else if (e.type === 'keyup') {
+      down.delete(code);
+    }
+  };
+  target.addEventListener('keydown', onKey);
+  target.addEventListener('keyup', onKey);
   return {
-    held: held,
-    down(action) {
-      for (const code of codes[action] || []) if (held[code]) return true;
+    isDown(action) {
+      const set = action === ACTION_CAST ? CAST : action === ACTION_REEL ? REEL
+        : action === ACTION_SHOP ? SHOP : action === ACTION_UPGRADE ? UPGRADE
+        : action === ACTION_START ? START : RESTART;
+      for (const code of down) if (set.has(code)) return true;
       return false;
     },
-    tap(action) {
-      for (const code of codes[action] || []) if (pressed[code]) return true;
+    pressed(action) {
+      const set = action === ACTION_CAST ? CAST : action === ACTION_REEL ? REEL
+        : action === ACTION_SHOP ? SHOP : action === ACTION_UPGRADE ? UPGRADE
+        : action === ACTION_START ? START : RESTART;
+      for (const code of pressed) if (set.has(code)) return true;
       return false;
     },
-    endFrame() {
-      for (const k in pressed) delete pressed[k];
-    },
+    endFrame() { pressed.clear(); },
   };
 }
