@@ -10,31 +10,24 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
+const RESTART = new Set(['KeyN']);
 
-export function createInput(target) {
+export function createInput() {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e, isDown) => {
-    const code = e.code;
-    if (isDown && !down.has(code)) pressed.add(code);
-    if (isDown) down.add(code); else down.delete(code);
-    if (CAST.has(code) || REEL.has(code) || SHOP.has(code) || UPGRADE.has(code)) e.preventDefault();
+  const onKeyDown = (e) => {
+    if (!down.has(e.code)) pressed.add(e.code);
+    down.add(e.code);
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   };
-  target.addEventListener('keydown', (e) => onKey(e, true));
-  target.addEventListener('keyup', (e) => onKey(e, false));
+  const onKeyUp = (e) => { down.delete(e.code); };
+  const blur = () => { down.clear(); };
+  addEventListener('keydown', onKeyDown);
+  addEventListener('keyup', onKeyUp);
+  addEventListener('blur', blur);
   return {
-    down: (a) => {
-      if (a === ACTION_CAST) return [...CAST].some((c) => down.has(c));
-      if (a === ACTION_REEL) return [...REEL].some((c) => down.has(c));
-      if (a === ACTION_SHOP) return [...SHOP].some((c) => down.has(c));
-      if (a === ACTION_UPGRADE) return [...UPGRADE].some((c) => down.has(c));
-      return false;
-    },
-    pressed: (a) => {
-      if (a === ACTION_START) return [...START].some((c) => pressed.has(c));
-      if (a === ACTION_RESTART) return [...START].some((c) => pressed.has(c));
-      return false;
-    },
-    endFrame() { pressed.clear(); },
+    isDown: (code) => down.has(code),
+    isPressed: (code) => pressed.has(code),
+    endFrame: () => { pressed.clear(); },
   };
 }

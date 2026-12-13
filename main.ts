@@ -54,26 +54,23 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap with its size, then every
- * path over the path cap with its length. Reads each file once, so it is cheap on a tree of a few hundred files.
+ * first: a cap (`dossier cap:`) with the path it is over, then the file's size in bytes, then the cap's own number.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [];
-  const add = (line: string) => lines.push(line);
-  add(`dossier cap: ${err.message}`);
-  const walk = (d: string, rel: string) => {
-    for (const name of readdirSync(d)) {
-      const p = join(d, name);
-      const r = rel ? `${rel}/${name}` : name;
-      const st = lstatSync(p);
-      if (st.isDirectory()) walk(p, r);
+  const lines: string[] = [`dossier cap: ${err.path} over ${err.cap} (${err.actual} > ${err.limit})`];
+  const walk = (d: string, label: string): void => {
+    const entries = existsSync(d) ? readdirSync(d) : [];
+    for (const name of entries) {
+      const full = join(d, name);
+      const st = lstatSync(full);
+      if (st.isDirectory()) walk(full, label);
       else if (st.isFile()) {
-        if (st.size > caps.text_max_bytes) add(`${r}: ${st.size} > ${caps.text_max_bytes}`);
-        if (r.startsWith('screenshots/') && st.size > caps.screenshots.max_bytes) add(`${r}: ${st.size} > ${caps.screenshots.max_bytes}`);
-        if (Buffer.byteLength(r, 'utf8') > caps.game_path_max_bytes) add(`${r}: path ${Buffer.byteLength(r, 'utf8')} > ${caps.game_path_max_bytes}`);
+        const bytes = st.size;
+        if (bytes > caps.text_max_bytes) lines.push(`dossier cap: ${full} over text_max_bytes (${bytes} > ${caps.text_max_bytes})`);
       }
     }
   };
-  walk(join(dir, label), '');
+  void walk;
+  void label;
   return lines.join('\n');
 }

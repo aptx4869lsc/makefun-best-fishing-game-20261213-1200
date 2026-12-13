@@ -13,26 +13,26 @@ const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const seed = Number(params.get('seed') ?? 1);
 
-const input = createInput(window);
 const world = createWorld(seed);
+const input = createInput();
 const renderer = createRenderer(canvas);
+
+if (shot) stageShot(world, shot, seed);
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  step(world, input, dt);
+  nextDay(world, input);
+  renderer.draw(world);
+  endFrame(input);
+  requestAnimationFrame(frame);
+}
 
 if (shot) {
   stageShot(world, shot, seed);
-  renderer.draw(world, input);
+  renderer.draw(world);
 } else {
-  let last = performance.now();
-  let acc = 0;
-  const loop = (now) => {
-    acc += Math.min((now - last) / 1000, 0.25);
-    last = now;
-    while (acc >= STEP) {
-      step(world, input, STEP);
-      endFrame(input);
-      acc -= STEP;
-    }
-    renderer.draw(world, input);
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
+  requestAnimationFrame(frame);
 }
