@@ -10,19 +10,18 @@ export function stageShot(world, kind) {
     world.state = STATE_PLAY;
     world.time = 12;
     world.hook.active = true;
-    world.hook.x = 640;
-    world.hook.y = 300;
+    world.hook.depth = 120;
+    world.hook.y = ROD.tipY + 30 + world.hook.depth;
     return;
   }
   if (kind === 'shop') {
     world.state = STATE_SHOP;
-    world.coins = 85;
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.caught = 7;
-    world.coins = 120;
+    world.caught = [{ name: 'Sturgeon', value: 40 }, { name: 'Bass', value: 9 }];
+    world.log = [{ name: 'Sturgeon', value: 40, day: 1 }, { name: 'Bass', value: 9, day: 1 }];
     return;
   }
 }

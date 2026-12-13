@@ -12,24 +12,15 @@ const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
 };
 
-const server = createServer((req, res) => {
-  const urlPath = decodeURIComponent(req.url ?? '/').split('?')[0];
-  const rel = normalize(urlPath).replace(/^([/\\])+/, '');
-  const abs = resolve(root, rel);
-  if (!abs.startsWith(root + sep) && abs !== root) { res.writeHead(403); res.end(); return; }
-  try {
-    const st = statSync(abs);
-    if (!st.isFile()) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'Content-Type': types[extname(abs)] ?? 'application/octet-stream' });
-    createReadStream(abs).pipe(res);
-  } catch {
-    res.writeHead(404);
-    res.end();
-  }
-});
-
-server.listen(port, () => {
-  console.log(`Serving ${root} at http://localhost:${port}`);
-});
+createServer((req, res) => {
+  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
+  let p = normalize(join(root, url.pathname));
+  if (!p.startsWith(root + sep)) { res.writeHead(403); res.end('forbidden'); return; }
+  statSync(p).isDirectory();
+  createReadStream(p).pipe(res);
+}).listen(port);

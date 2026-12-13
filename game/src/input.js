@@ -12,26 +12,33 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(target) {
-  const state = { actions: 0, mouse: { x: 640, y: 360 } };
-  const onKeyDown = (e) => {
-    if (CAST.has(e.code)) state.actions |= ACTION_CAST;
-    if (REEL.has(e.code)) state.actions |= ACTION_REEL;
-    if (SHOP.has(e.code)) state.actions |= ACTION_SHOP;
-    if (UPGRADE.has(e.code)) state.actions |= ACTION_UPGRADE;
-    if (START.has(e.code)) state.actions |= ACTION_START;
-    if (RESTART.has(e.code)) state.actions |= ACTION_RESTART;
+export function createInput() {
+  const pressed = new Set();
+  const down = new Set();
+  const onKey = (e: KeyboardEvent, on: boolean) => {
+    const code = e.code;
+    if (on) { down.add(code); pressed.add(code); } else { down.delete(code); }
+    if (CAST.has(code) || REEL.has(code)) e.preventDefault();
   };
-  const onMouseMove = (e) => {
-    const rect = target.getBoundingClientRect();
-    state.mouse.x = ((e.clientX - rect.left) / rect.width) * 1280;
-    state.mouse.y = ((e.clientY - rect.top) / rect.height) * 720;
-  };
-  target.addEventListener('keydown', onKeyDown);
-  target.addEventListener('mousemove', onMouseMove);
+  addEventListener('keydown', (e) => onKey(e, true));
+  addEventListener('keyup', (e) => onKey(e, false));
   return {
-    state,
-    consume() { const a = state.actions; state.actions = 0; return a; },
-    dispose() { target.removeEventListener('keydown', onKeyDown); target.removeEventListener('mousemove', onMouseMove); },
+    down(code: string) { return down.has(code); },
+    take() {
+      const p = pressed;
+      pressed = new Set();
+      return p;
+    },
   };
+}
+
+export function actionFromCodes(codes: Set<string>): number {
+  let a = 0;
+  if (codes.has('Space') || codes.has('KeyC')) a |= ACTION_CAST;
+  if (codes.has('KeyR') || codes.has('ArrowUp') || codes.has('KeyW')) a |= ACTION_REEL;
+  if (codes.has('KeyB')) a |= ACTION_SHOP;
+  if (codes.has('KeyU')) a |= ACTION_UPGRADE;
+  if (codes.has('Enter')) a |= ACTION_START;
+  if (codes.has('KeyN')) a |= ACTION_RESTART;
+  return a;
 }
