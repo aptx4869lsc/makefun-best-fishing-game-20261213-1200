@@ -16,8 +16,8 @@ export const SHOP = {
   bait3: { name: 'Minnow', price: 12, biteMul: 2.4 },
 };
 export const START_MONEY = 20;
-export const START_BAIT = 8;
-export const DOCK_FEE = 5;
+export const START_BAIT = 'worm';
 export const DAY_SECONDS = 90;
 export const MAX_DAY = 8;
-export const LEVEL_UP = 3;
+export const DOCK_FEE = 6;
+export const LEVEL_UP = 10;

@@ -10,35 +10,31 @@ const REEL = new Set(['KeyR', 'ArrowUp', 'KeyW']);
 const SHOP = new Set(['KeyB']);
 const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
-const RESTART = new Set(['KeyN']);
 
-export function createInput() {
+export function createInput(target) {
   const down = new Set();
   const pressed = new Set();
-  const onKey = (e) => {
-    if (e.repeat) return;
-    down.add(e.code);
-    pressed.add(e.code);
+  const onKey = (e, isDown) => {
+    const code = e.code;
+    if (isDown && !down.has(code)) pressed.add(code);
+    if (isDown) down.add(code); else down.delete(code);
+    if (CAST.has(code) || REEL.has(code) || SHOP.has(code) || UPGRADE.has(code)) e.preventDefault();
   };
-  const onUp = (e) => { down.delete(e.code); };
-  addEventListener('keydown', onKey);
-  addEventListener('keyup', onUp);
+  target.addEventListener('keydown', (e) => onKey(e, true));
+  target.addEventListener('keyup', (e) => onKey(e, false));
   return {
-    actions() {
-      let a = 0;
-      if (pressedHas(pressed, CAST)) a |= ACTION_CAST;
-      if (down.has('KeyR') || down.has('ArrowUp') || down.has('KeyW')) a |= ACTION_REEL;
-      if (pressedHas(pressed, SHOP)) a |= ACTION_SHOP;
-      if (pressedHas(pressed, UPGRADE)) a |= ACTION_UPGRADE;
-      if (pressedHas(pressed, START)) a |= ACTION_START;
-      if (pressedHas(pressed, RESTART)) a |= ACTION_RESTART;
-      return a;
+    down: (a) => {
+      if (a === ACTION_CAST) return [...CAST].some((c) => down.has(c));
+      if (a === ACTION_REEL) return [...REEL].some((c) => down.has(c));
+      if (a === ACTION_SHOP) return [...SHOP].some((c) => down.has(c));
+      if (a === ACTION_UPGRADE) return [...UPGRADE].some((c) => down.has(c));
+      return false;
+    },
+    pressed: (a) => {
+      if (a === ACTION_START) return [...START].some((c) => pressed.has(c));
+      if (a === ACTION_RESTART) return [...START].some((c) => pressed.has(c));
+      return false;
     },
     endFrame() { pressed.clear(); },
   };
-}
-
-function pressedHas(set, codes) {
-  for (const c of codes) if (set.has(c)) return true;
-  return false;
 }
