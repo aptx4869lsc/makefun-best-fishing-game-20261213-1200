@@ -12,13 +12,21 @@ const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
 };
 
 createServer((req, res) => {
-  const url = decodeURIComponent(req.url ?? '/');
-  const path = normalize(join(root, url));
-  if (!path.startsWith(root + sep)) { res.writeHead(403).end(); return; }
-  createReadStream(path).on('error', () => { res.writeHead(404).end('not found'); }).pipe(res);
-}).listen(port);
+  const url = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname));
+  const path = join(root, url);
+  if (!path.startsWith(root + sep) && path !== root) {
+    res.writeHead(403).end();
+    return;
+  }
+  try {
+    statSync(path);
+  } catch {
+    res.writeHead(404).end('not found');
+    return;
+  }
+  res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
+  createReadStream(path).pipe(res);
+}).listen(port, () => console.log(`Reel Debt at http://localhost:${port}`));
