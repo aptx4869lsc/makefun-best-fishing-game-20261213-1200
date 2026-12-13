@@ -12,23 +12,25 @@ const UPGRADE = new Set(['KeyU']);
 const START = new Set(['Enter']);
 const RESTART = new Set(['KeyN']);
 
-export function createInput(target) {
-  const state = { cast: false, reel: false, shop: false, upgrade: false, start: false, restart: false };
-  const down = (e) => {
-    if (CAST.has(e.code)) { state.cast = true; e.preventDefault(); }
-    if (REEL.has(e.code)) { state.reel = true; e.preventDefault(); }
-    if (SHOP.has(e.code)) { state.shop = true; e.preventDefault(); }
-    if (UPGRADE.has(e.code)) { state.upgrade = true; e.preventDefault(); }
-    if (START.has(e.code)) { state.start = true; e.preventDefault(); }
-    if (RESTART.has(e.code)) { state.restart = true; e.preventDefault(); }
+export function createInput() {
+  const down = new Set();
+  const pressed = new Set();
+  const onKey = (e, down_) => {
+    const code = e.code;
+    if (down_) down.add(code); else down.delete(code);
+    if (down_ && !e.repeat) pressed.add(code);
   };
-  target.addEventListener('keydown', down);
+  addEventListener('keydown', (e) => { onKey(e, true); });
+  addEventListener('keyup', (e) => { onKey(e, false); });
   return {
-    state,
-    consume() {
-      const s = { ...state };
-      state.cast = state.reel = state.shop = state.upgrade = state.start = state.restart = false;
-      return s;
+    down: () => down,
+    pressed: () => pressed,
+    consume(action) {
+      const map = { [ACTION_CAST]: CAST, [ACTION_REEL]: REEL, [ACTION_SHOP]: SHOP, [ACTION_UPGRADE]: UPGRADE, [ACTION_START]: START, [ACTION_RESTART]: RESTART };
+      const set = map[action];
+      for (const code of set) if (pressed.has(code)) { pressed.delete(code); return true; }
+      return false;
     },
+    endFrame() { pressed.clear(); },
   };
 }

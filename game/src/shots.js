@@ -11,20 +11,15 @@ export function stageShot(world, kind) {
     world.time = 12;
     world.hook.active = true;
     world.hook.depth = 200;
-    const f = world.fish.find((x) => x.state === 0) || world.fish[0];
-    if (f) { f.state = 1; f.biteTimer = 0.8; f.pullX = 30; f.pullY = 20; }
+    world.hook.x = 700;
+    world.hook.y = 300;
+    const f = world.fish[0];
+    if (f) { f.x = 700; f.y = 300; hookFish(world, f); }
     return;
   }
   if (kind === 'end') {
     world.state = STATE_OVER;
-    world.totalValue = 47;
-    world.log = [
-      'Day 1: caught Bluegill (+3)',
-      'Day 1: caught Perch (+5)',
-      'Day 2: caught Bass (+9)',
-      'Day 2: caught Pike (+14)',
-      'Day 3: caught Catfish (+22)',
-    ];
+    world.totalValue = 96;
     return;
   }
 }

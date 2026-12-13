@@ -54,34 +54,36 @@ writeFileSync(
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
- * first: a cap (`dossier cap:`) with the path it refused, then every file over a byte cap, then every path over the
- * path cap, then every count over a count cap. Reads the tree once, so it is cheap on a small game and never touches
- * the network.
+ * first: a cap (`dossier cap:`) with the path it is over, then the file's size in bytes and the cap it broke.
  */
 function refusalReport(dir: string, label: string, caps: DossierCaps, err: DossierError): string {
-  const lines: string[] = [`dossier cap: ${err.message}`];
-  const walk = (d: string, rel: string): void => {
-    for (const name of readdirSyncSafe(d)) {
-      const full = join(d, name);
-      const childRel = rel ? `${rel}/${name}` : name;
-      const st = lstatSyncSafe(full);
-      if (!st) continue;
-      if (st.isDirectory()) walk(full, childRel);
+  const lines: string[] = [];
+  const push = (cap: string, path: string, size: number, limit: number) =>
+    lines.push(`dossier cap: ${cap} — ${path} is ${size} bytes, over ${limit}`);
+  const walk = (d: string, rel: string) => {
+    for (const name of readNames(d)) {
+      const p = join(d, name);
+      const r = rel ? `${rel}/${name}` : name;
+      const st = lstat(p);
+      if (st.isDirectory()) walk(p, r);
       else if (st.isFile()) {
-        if (st.size > caps.screenshots.max_bytes && childRel.startsWith('screenshots/'))
-          lines.push(`screenshots/${childRel.slice('screenshots/'.length)}: ${st.size} > ${caps.screenshots.max_bytes}`);
-        if (st.size > INDEX_HTML_MAX_BYTES && childRel === 'game/index.html')
-          lines.push(`game/index.html: ${st.size} > ${INDEX_HTML_MAX_BYTES}`);
-        if (st.size > GAME_PATH_MAX_BYTES && childRel.startsWith('game/'))
-          lines.push(`game/${childRel.slice('game/'.length)}: ${st.size} > ${GAME_PATH_MAX_BYTES}`);
+        if (r.length > caps.game_path_max_bytes) push('game_path_max_bytes', r, r.length, caps.game_path_max_bytes);
+        if (st.size > INDEX_HTML_MAX_BYTES && name === 'index.html') push('INDEX_HTML_MAX_BYTES', r, st.size, INDEX_HTML_MAX_BYTES);
+        if (st.size > DOSSIER_MAX_BYTES) push('DOSSIER_MAX_BYTES', r, st.size, DOSSIER_MAX_BYTES);
       }
     }
   };
-  walk(dir, '');
-  return lines.join('\n');
+  walk(join(dir, label), '');
+  if (err.code === 'too_many_screenshots' || err.code === 'screenshot_too_big')
+    push(err.code, err.path, err.size, err.limit);
+  if (err.code === 'too_many_game_files' || err.code === 'game_too_big')
+    push(err.code, err.path, err.size, err.limit);
+  if (err.code === 'dossier_too_big') push('dossier_too_big', 'dossier.json', err.size, err.limit);
+  if (err.code === 'too_many_images') push('too_many_images', err.path, err.size, err.limit);
+  return lines.join('\n') || String(err);
 }
 
-function readdirSyncSafe(d: string): string[] {
+function readNames(d: string): string[] {
   try {
     return readdirSync(d);
   } catch {
@@ -89,10 +91,10 @@ function readdirSyncSafe(d: string): string[] {
   }
 }
 
-function lstatSyncSafe(p: string) {
+function lstat(p: string) {
   try {
     return lstatSync(p);
   } catch {
-    return null;
+    return { isDirectory: () => false, isFile: () => true, size: 0 } as { isDirectory(): boolean; isFile(): boolean; size: number };
   }
 }
